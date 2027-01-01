@@ -759,3 +759,131 @@ describe('TeacherHomeService (HOM-001-S01)', () => {
     });
   });
 });
+
+describe('TeacherHomeService quizzes in Pendientes (ACA-004-S08) @FR-ACA-004.20', () => {
+  const user = { userId: 'user-1', organizationId: 'org-1', role: 'TEACHER', permissions: ['MANAGE_QUIZZES'] };
+  const SCOPE = { organizationId: 'org-1', course: { schoolId: 'school-1', teacherId: 'teacher-1' } };
+  const question = (id: string, quizId: string, title: string) => ({
+    id,
+    quiz: { id: quizId, title, course: { name: 'Matemáticas' } },
+  });
+
+  function build(
+    waiting: { questionId: string; _count: { _all: number } }[] = [],
+    questions: unknown[] = [],
+    unscheduled: string[] = [],
+  ) {
+    const empty = { findMany: jest.fn().mockResolvedValue([]), groupBy: jest.fn().mockResolvedValue([]) };
+    const prisma = {
+      school: { findFirst: jest.fn().mockResolvedValue({ id: 'school-1', currentYear: 2026, timezone: 'America/Panama' }) },
+      teacher: { findFirst: jest.fn().mockResolvedValue({ id: 'teacher-1', firstName: 'Carlos' }) },
+      period: empty,
+      course: empty,
+      classGroupWeeklySchedule: empty,
+      attendanceSession: empty,
+      attendanceRecord: empty,
+      assignmentSubmission: empty,
+      directConversation: empty,
+      studentGrade: empty,
+      quizAnswer: { groupBy: jest.fn().mockResolvedValue(waiting) },
+      quizQuestion: { findMany: jest.fn().mockResolvedValue(questions) },
+      quiz: {
+        count: jest.fn().mockResolvedValue(unscheduled.length),
+        findFirst: jest.fn().mockResolvedValue(unscheduled.length ? { id: unscheduled[0] } : null),
+      },
+    };
+    const service = new TeacherHomeService(prisma as never, { now: () => new Date('2026-11-16T14:15:00Z') });
+    return { service, prisma };
+  }
+  const quizzes = async (...args: Parameters<typeof build>) =>
+    (await build(...args).service.summary(user, 'school-1')).quizzes;
+
+  it('adds up the answers per quiz and names the one with the most', async () => {
+    const waiting = [
+      { questionId: 'a1', _count: { _all: 3 } },
+      { questionId: 'b1', _count: { _all: 2 } },
+      { questionId: 'b2', _count: { _all: 2 } },
+    ];
+    const questions = [question('a1', 'qa', 'Álgebra'), question('b1', 'qb', 'Biología'), question('b2', 'qb', 'Biología')];
+
+    expect(await quizzes(waiting, questions)).toEqual({
+      answersToGrade: 7,
+      quizzesToGrade: 2,
+      top: { quizId: 'qb', title: 'Biología', courseName: 'Matemáticas', count: 4 },
+      unscheduled: 0,
+      unscheduledQuizId: null,
+    });
+  });
+
+  it('settles a tie by title, whatever order they come in', async () => {
+    const waiting = [
+      { questionId: 'z', _count: { _all: 2 } },
+      { questionId: 'a', _count: { _all: 2 } },
+    ];
+
+    expect(await quizzes(waiting, [question('z', 'q1', 'Zoología'), question('a', 'q2', 'Álgebra')])).toMatchObject({
+      top: { quizId: 'q2' },
+    });
+  });
+
+  it('names the unscheduled quiz only when there is one', async () => {
+    expect(await quizzes([], [], ['q1'])).toMatchObject({ unscheduled: 1, unscheduledQuizId: 'q1', top: null });
+    expect(await quizzes([], [], ['q1', 'q2'])).toMatchObject({ unscheduled: 2, unscheduledQuizId: null });
+  });
+
+  it('asks only for handed-in, graded answers of the teacher’s courses in the school', async () => {
+    const { service, prisma } = build();
+
+    await service.summary(user, 'school-1');
+
+    expect(prisma.quizAnswer.groupBy.mock.calls[0][0].where).toEqual({
+      points: null,
+      attempt: { submittedAt: { not: null }, gradedAt: { not: null }, quiz: SCOPE },
+    });
+    expect(prisma.quiz.count).toHaveBeenCalledWith({ where: { ...SCOPE, schedules: { none: {} } } });
+  });
+
+  it('counts nothing of another teacher’s course or of another school', async () => {
+    // One quiz to grade and without a schedule in each course: the caller's, another's, and theirs elsewhere.
+    const courses = { own: ['school-1', 'teacher-1'], other: ['school-1', 'teacher-2'], away: ['school-2', 'teacher-1'] };
+    const quizzesOf = Object.entries(courses).map(([id, [schoolId, teacherId]]) => ({
+      id,
+      organizationId: 'org-1',
+      course: { schoolId, teacherId, name: id },
+    }));
+    const found = (where: { organizationId: string; course: { schoolId: string; teacherId: string } }) =>
+      quizzesOf.filter(
+        (q) =>
+          q.organizationId === where.organizationId &&
+          q.course.schoolId === where.course.schoolId &&
+          q.course.teacherId === where.course.teacherId,
+      );
+    const { service, prisma } = build();
+    prisma.quizAnswer.groupBy.mockImplementation(async ({ where }) =>
+      found(where.attempt.quiz).map((q) => ({ questionId: q.id, _count: { _all: 2 } })),
+    );
+    prisma.quizQuestion.findMany.mockImplementation(async () =>
+      quizzesOf.map((q) => ({ id: q.id, quiz: { id: q.id, title: q.id, course: q.course } })),
+    );
+    prisma.quiz.count.mockImplementation(async ({ where }) => found(where).length);
+    prisma.quiz.findFirst.mockImplementation(async ({ where }) => found(where)[0] ?? null);
+
+    expect((await service.summary(user, 'school-1')).quizzes).toEqual({
+      answersToGrade: 2,
+      quizzesToGrade: 1,
+      top: { quizId: 'own', title: 'own', courseName: 'own', count: 2 },
+      unscheduled: 1,
+      unscheduledQuizId: 'own',
+    });
+  });
+
+  it('is nothing without MANAGE_QUIZZES, and reads none of it', async () => {
+    const { service, prisma } = build();
+
+    const summary = await service.summary({ ...user, permissions: [] }, 'school-1');
+
+    expect(summary.quizzes).toBeNull();
+    expect(prisma.quizAnswer.groupBy).not.toHaveBeenCalled();
+    expect(prisma.quiz.count).not.toHaveBeenCalled();
+  });
+});

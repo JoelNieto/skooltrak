@@ -178,6 +178,23 @@ describe('/v1/me/quizzes over HTTP (ACA-004-S04)', () => {
     });
   });
 
+  it('takes `soon` as true or false, and nothing else', async () => {
+    store.seed({ id: 'far' });
+    store.seedSchedule({
+      quizId: 'far',
+      classGroupId: 'GA',
+      opensAt: new Date('2098-01-01T00:00:00Z'),
+      closesAt: new Date('2099-01-01T00:00:00Z'),
+    });
+    const ids = async (query: string) =>
+      (await call('GET', `quizzes${query}`)).body.data.map((q: { id: string }) => q.id);
+
+    expect(await ids('')).toContain('far');
+    expect(await ids('?soon=false')).toContain('far');
+    expect(await ids('?soon=true')).not.toContain('far');
+    expect((await call('GET', 'quizzes?soon=si')).status).toBe(400);
+  });
+
   const options = ['Elige hasta 10 opciones', 'Choose up to 10 options'];
   it.each([
     [{ optionIds: 'o1' }, ...options],

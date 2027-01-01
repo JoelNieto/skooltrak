@@ -18,6 +18,8 @@ jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
  */
 const url = process.env['QUIZ_ATTEMPTS_TEST_DATABASE_URL'];
 const describeDb = url && /e2e|test/i.test(url) ? describe : describe.skip;
+/** Names this file's connections, so `waiting` doesn't count another spec's, running beside it. */
+const connection = { connectionString: url, application_name: 'aca-gradebook-spec' };
 
 describeDb('quiz scores to the gradebook against Postgres @FR-ACA-004.18 @FR-ACA-004.19', () => {
   const tag = `aca-s07-${Date.now()}`;
@@ -44,9 +46,9 @@ describeDb('quiz scores to the gradebook against Postgres @FR-ACA-004.18 @FR-ACA
 
   beforeAll(async () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
-    holder = new Client({ connectionString: url });
-    watcher = new Client({ connectionString: url });
+    prisma = new PrismaClient({ adapter: new PrismaPg(connection) });
+    holder = new Client(connection);
+    watcher = new Client(connection);
     await Promise.all([holder.connect(), watcher.connect()]);
     const access = new GradeAccessService(prisma as never);
     service = new QuizGradebookService(prisma as never, access, clock);
@@ -190,7 +192,8 @@ describeDb('quiz scores to the gradebook against Postgres @FR-ACA-004.18 @FR-ACA
   const waiting = async (count: number) => {
     for (let tries = 0; tries < 200; tries++) {
       const { rows } = await watcher.query(
-        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND application_name = current_setting('application_name')
+          AND wait_event_type = 'Lock'`,
       );
       if (rows[0].n >= count) return;
       await new Promise((resolve) => setTimeout(resolve, 20));

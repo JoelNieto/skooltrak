@@ -1017,6 +1017,7 @@ model QuizSchedule {
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
   attempts             QuizAttempt[]
+  notifications        Notification[]
 
   @@unique([quizId, classGroupId])
   @@map("quiz_schedules")
@@ -1427,9 +1428,13 @@ model Notification {
   student        Student?      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   /// MOB-003-S05: where opening it leads: a web path with `?org=` (MOB-004 FR .2); the app maps it to its screen.
   link           String?
+  /// ACA-004-S08: the group's quiz schedule it is about; it goes with the schedule.
+  quizScheduleId String?
+  quizSchedule   QuizSchedule? @relation(fields: [quizScheduleId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([recipientId])
   @@index([relatedId])
+  @@index([quizScheduleId])
   @@map("notifications")
 }
 

@@ -31,6 +31,8 @@ import { gradeAttempt, gradePending, settle } from './quiz-grading';
 import { studentSeesScore } from './quiz-state';
 
 const PAST_LIMIT = 100;
+/** How far ahead the home looks for what opens, to the minute. */
+const SOON_MS = 7 * 24 * 60 * 60_000;
 
 /** A whole class starts at the same minute: wait for a connection rather than fail. */
 const TRANSACTION = { maxWait: 10_000, timeout: 10_000 };
@@ -149,11 +151,13 @@ export class StudentQuizzesService {
     @Optional() @Inject(CLOCK) private readonly clock: Clock = systemClock,
   ) {}
 
-  async findAll(user: AuthUserContext | undefined): Promise<StudentQuizList> {
+  /** With `soon`, only what the home shows: open, in progress, or opening within 7 days. */
+  async findAll(user: AuthUserContext | undefined, soon = false): Promise<StudentQuizList> {
     const me = await this.me(user);
     const now = this.clock.now();
     await settle(this.prisma, now, { studentId: me.id });
-    const quizzes = await this.prisma.quiz.findMany({ where: this.mine(me), select: header(me.id) });
+    const where = soon ? this.soon(me, now) : this.mine(me);
+    const quizzes = await this.prisma.quiz.findMany({ where, select: header(me.id) });
     const items = quizzes.map((quiz) => itemOf(quiz, me.classGroupId, now));
     const by = (key: 'opensAt' | 'closesAt', of: StudentQuizStatus[]) =>
       items
@@ -395,6 +399,22 @@ export class StudentQuizzesService {
   private mine({ id, organizationId, classGroupId }: Me): Prisma.QuizWhereInput {
     const scheduled = { schedules: { some: { classGroupId: classGroupId ?? '' } }, course: enrolledCourses({ id }) };
     return { organizationId, OR: [scheduled, { attempts: { some: { studentId: id } } }] };
+  }
+
+  /** Of `mine`: those started and not handed in, and those not started that are open or open soon. */
+  private soon({ id, organizationId, classGroupId }: Me, now: Date): Prisma.QuizWhereInput {
+    const ahead = { opensAt: { lte: new Date(now.getTime() + SOON_MS) }, closesAt: { gt: now } };
+    return {
+      organizationId,
+      OR: [
+        {
+          schedules: { some: { classGroupId: classGroupId ?? '', ...ahead } },
+          course: enrolledCourses({ id }),
+          attempts: { none: { studentId: id } },
+        },
+        { attempts: { some: { studentId: id, submittedAt: null } } },
+      ],
+    };
   }
 
   private timezone(me: Me, now: Date): string {

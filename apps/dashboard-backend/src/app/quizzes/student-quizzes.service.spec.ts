@@ -185,6 +185,38 @@ describe('StudentQuizzesService (ACA-004-S04)', () => {
     });
   });
 
+  describe('what the home shows, `soon` (FR-HOM-001.15) @FR-ACA-004.20', () => {
+    const soon = async (user = sara) => (await service.findAll(user, true)).data.map((q) => [q.id, q.status]);
+    const week = 7 * 24 * 60 * 60_000;
+
+    it('is what is open or started, and what opens within 7 days to the minute', async () => {
+      seed('open');
+      seed('in7', {}, { opensAt: after(now, week), closesAt: after(now, week + 3_600_000) });
+      seed('later', {}, { opensAt: after(now, week + 60_000), closesAt: after(now, week + 3_600_000) });
+      seed('missed', {}, { opensAt: at('2027-01-09T13:00:00Z'), closesAt: at('2027-01-09T15:00:00Z') });
+      seed('done');
+      seed('going');
+      await service.start(sara, 'going');
+      await service.start(sara, 'done');
+      await service.submit(sara, store.rows().attempts.find((a) => a.quizId === 'done')!.id);
+
+      expect(await soon()).toEqual([
+        ['going', 'IN_PROGRESS'],
+        ['open', 'OPEN'],
+        ['in7', 'UPCOMING'],
+      ]);
+      expect(await ids()).toEqual(expect.arrayContaining(['later', 'missed', 'done']));
+    });
+
+    it('is only the caller’s', async () => {
+      seed();
+      seed('other', {}, { group: 'GB' });
+
+      expect(await soon()).toEqual([['quiz', 'OPEN']]);
+      for (const user of [exempt, notEnrolled, nora]) expect(await soon(user)).toEqual([]);
+    });
+  });
+
   describe('before, during and after (FR-ACA-004.9, BR .11)', () => {
     it('sends only the header before the opening, and the instructions once open', async () => {
       seed();

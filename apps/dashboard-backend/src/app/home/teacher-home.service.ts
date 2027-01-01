@@ -1,5 +1,5 @@
 import { personName, preview } from '@/shared';
-import { AuthUserContext } from '@/auth';
+import { AuthUserContext, hasPermissionBypass, Perm } from '@/auth';
 import { apiError } from '@/auth/errors';
 import { AttendanceStatus, EnrollmentStatus, WeekDay } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
@@ -15,6 +15,8 @@ import {
   TeacherGrades,
   TeacherGroupRate,
   TeacherPeriodClose,
+  TeacherQuizTop,
+  TeacherQuizzes,
   TeacherDayBlock,
   TeacherNextClass,
   TeacherSlot,
@@ -227,9 +229,11 @@ export class TeacherHomeService {
   async summary(user: AuthUserContext | undefined, schoolId: string | undefined): Promise<TeacherSummary> {
     const ctx = await this.context(user, schoolId);
     const period = await resolveCurrentPeriod(this.prisma, ctx.school, ctx.local.date);
-    const [attendance, toReview, grades, insights, threads] = await Promise.all([
+    const manages = hasPermissionBypass(user?.role) || !!user?.permissions?.includes(Perm.MANAGE_QUIZZES);
+    const [attendance, toReview, quizzes, grades, insights, threads] = await Promise.all([
       this.weekAttendance(ctx),
       this.toReview(ctx),
+      manages ? this.quizzes(ctx) : Promise.resolve(null),
       period ? this.gradeCompleteness(ctx, period.id) : Promise.resolve(null),
       this.gradeInsights(ctx),
       this.unansweredThreads(ctx),
@@ -240,6 +244,7 @@ export class TeacherHomeService {
       weekEnd: ctx.local.weekEnd,
       attendance,
       toReview,
+      quizzes,
       grades,
       periodClose: periodClose(period, ctx.local.date),
       average: insights.current ? averageTile(insights) : null,
@@ -462,6 +467,49 @@ export class TeacherHomeService {
       top: topAssignment
         ? { assignmentId: topAssignment.id, title: topAssignment.title, courseName: topAssignment.course.name, count: topRow._count._all }
         : null,
+    };
+  }
+
+  /**
+   * FR-ACA-004.20: what waits in the quizzes of the courses the teacher teaches in the school. To grade as
+   * the quiz's results count it (`leftToGrade`), also while a group is still open.
+   */
+  private async quizzes({ organizationId, school, teacher }: TeacherContext): Promise<TeacherQuizzes> {
+    const where = { organizationId, course: { schoolId: school.id, ...teacherCourseWhere(teacher.id) } };
+    const unscheduledWhere = { ...where, schedules: { none: {} } };
+    const [waiting, unscheduled, first] = await Promise.all([
+      this.prisma.quizAnswer.groupBy({
+        by: ['questionId'],
+        where: { points: null, attempt: { submittedAt: { not: null }, gradedAt: { not: null }, quiz: where } },
+        _count: { _all: true },
+      }),
+      this.prisma.quiz.count({ where: unscheduledWhere }),
+      this.prisma.quiz.findFirst({ where: unscheduledWhere, select: { id: true } }),
+    ]);
+    const questions = waiting.length
+      ? await this.prisma.quizQuestion.findMany({
+          where: { id: { in: waiting.map((w) => w.questionId) } },
+          select: { id: true, quiz: { select: { id: true, title: true, course: { select: { name: true } } } } },
+        })
+      : [];
+    const quizOf = new Map(questions.map((q) => [q.id, q.quiz]));
+    const byQuiz = new Map<string, TeacherQuizTop>();
+    for (const { questionId, _count } of waiting) {
+      const quiz = quizOf.get(questionId);
+      if (!quiz) continue;
+      const row = byQuiz.get(quiz.id) ?? { quizId: quiz.id, title: quiz.title, courseName: quiz.course.name, count: 0 };
+      row.count += _count._all;
+      byQuiz.set(quiz.id, row);
+    }
+    const rows = [...byQuiz.values()].sort(
+      (a, b) => b.count - a.count || a.title.localeCompare(b.title, 'es') || a.quizId.localeCompare(b.quizId),
+    );
+    return {
+      answersToGrade: rows.reduce((sum, row) => sum + row.count, 0),
+      quizzesToGrade: rows.length,
+      top: rows[0] ?? null,
+      unscheduled,
+      unscheduledQuizId: unscheduled === 1 ? (first?.id ?? null) : null,
     };
   }
 

@@ -269,6 +269,21 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
       );
     });
 
+    it('tells the group’s student of a schedule, and takes it back with it', async () => {
+      const id = await make();
+      const told = () => store.rows().notifications.filter((n) => n.link.startsWith(`/quizzes/${id}/`));
+
+      await call('PUT', `/${id}/schedules`, times);
+      expect(told().map((n) => [n.type, n.recipientId])).toEqual([
+        ['QUIZ_SCHEDULED', 'u-student'],
+        ['QUIZ_SCHEDULED', 'u-student-b'],
+      ]);
+      await call('DELETE', `/${id}/schedules/GA`);
+      expect(told().map((n) => n.recipientId)).toEqual(['u-student-b']);
+      await call('DELETE', `/${id}`);
+      expect(told()).toEqual([]);
+    });
+
     it('refuses another teacher and another organization’s group', async () => {
       const id = await make();
       expect(await call('PUT', `/${id}/schedules`, times, { user: 'u-beto' })).toMatchObject({

@@ -125,6 +125,26 @@ export class TeacherToReview {
   top: TeacherReviewTop | null;
 }
 
+export class TeacherQuizTop {
+  quizId: string;
+  title: string;
+  courseName: string;
+  count: number;
+}
+
+/** Quizzes of the teacher's courses that wait for them (FR-ACA-004.20). */
+export class TeacherQuizzes {
+  /** Answers handed in and waiting for points. */
+  answersToGrade: number;
+  quizzesToGrade: number;
+  /** The quiz with the most answers to grade. */
+  top: TeacherQuizTop | null;
+  /** Quizzes without a schedule. */
+  unscheduled: number;
+  /** Set only when there is exactly one. */
+  unscheduledQuizId: string | null;
+}
+
 /** Grade completeness of the teacher's courses in the current period (BR-HOM-001.3). */
 export class TeacherGrades {
   periodId: string;
@@ -170,6 +190,8 @@ export class TeacherSummary {
   weekEnd: string;
   attendance: TeacherWeekAttendance;
   toReview: TeacherToReview;
+  /** Null without `MANAGE_QUIZZES`. */
+  quizzes: TeacherQuizzes | null;
   /** Null when the school year has no current or past period. */
   grades: TeacherGrades | null;
   periodClose: TeacherPeriodClose | null;

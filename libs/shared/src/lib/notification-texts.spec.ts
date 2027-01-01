@@ -7,8 +7,29 @@ type Case = {
 }[NotificationType];
 
 const DUE = '2027-01-27T15:00:00.000Z';
+const SCHEDULED = {
+  title: 'Fracciones',
+  course: 'Matemáticas 7',
+  opensAt: '2027-01-10T13:00:00.000Z',
+  closesAt: '2027-01-11T20:30:00.000Z',
+  timeZone: 'America/Panama',
+};
 
 const CASES: Case[] = [
+  {
+    type: 'QUIZ_SCHEDULED',
+    variant: '',
+    params: SCHEDULED,
+    es: ['Nuevo quiz: «Fracciones»', 'Matemáticas 7. Abre dom, 10 ene, 8:00\u00a0a.\u00a0m. y cierra lun, 11 ene, 3:30\u00a0p.\u00a0m.'],
+    en: ['New quiz: “Fracciones”', 'Matemáticas 7. Opens Sun, Jan 10, 8:00\u00a0AM and closes Mon, Jan 11, 3:30\u00a0PM.'],
+  },
+  {
+    type: 'QUIZ_RESULTS',
+    variant: '',
+    params: { title: 'Fracciones', course: 'Matemáticas 7' },
+    es: ['Resultados de «Fracciones»', 'Matemáticas 7. Tu docente publicó los resultados: ya puedes ver tu puntaje.'],
+    en: ['Results for “Fracciones”', 'Matemáticas 7. Your teacher published the results. You can see your score now.'],
+  },
   {
     type: 'JOIN_REQUEST',
     variant: 'administrator',
@@ -294,7 +315,7 @@ const stored = { title: 'Guardado', message: 'Texto guardado' };
 describe('notification texts (LOC-001-S06)', () => {
   it('@BR-LOC-001.9 covers every type, each with both languages', () => {
     const types = Object.keys(NOTIFICATION_TEXTS);
-    expect(types).toHaveLength(20);
+    expect(types).toHaveLength(22);
     expect([...new Set(CASES.map((c) => c.type))].sort()).toEqual([...types].sort());
     for (const type of types as NotificationType[]) {
       expect([type, typeof NOTIFICATION_TEXTS[type].es, typeof NOTIFICATION_TEXTS[type].en]).toEqual([type, 'function', 'function']);
@@ -356,6 +377,11 @@ describe('notification texts (LOC-001-S06)', () => {
       ['a currency that doesn’t exist', 'STORE_ORDER_NEW', { store: null, order: 'T-1', items: 1, total: { amount: 1, currencyCode: 'no' } }],
       ['an unknown refund', 'STORE_TICKETS_VOIDED', { order: 'T-1', products: [], reason: '', refund: { kind: 'CASH' } }],
       ['a refund without its amount', 'STORE_TICKETS_VOIDED', { order: 'T-1', products: [], reason: '', refund: { kind: 'CARD' } }],
+      ['a bad opening', 'QUIZ_SCHEDULED', { ...SCHEDULED, opensAt: 'mañana' }],
+      ['no closing', 'QUIZ_SCHEDULED', { ...SCHEDULED, closesAt: undefined }],
+      ['a time zone that doesn’t exist', 'QUIZ_SCHEDULED', { ...SCHEDULED, timeZone: 'Mars/Base' }],
+      ['an empty time zone', 'QUIZ_SCHEDULED', { ...SCHEDULED, timeZone: '' }],
+      ['no course', 'QUIZ_RESULTS', { title: 'Fracciones' }],
       ['an unknown delivery', 'STORE_ORDER_READY', { order: 'T-1', delivery: 'DRONE' }],
     ])('for %s', (_, type, params) => {
       expect(read(type, params)).toEqual(stored);

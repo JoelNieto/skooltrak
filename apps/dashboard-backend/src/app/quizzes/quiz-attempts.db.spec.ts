@@ -21,6 +21,8 @@ jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
  */
 const url = process.env['QUIZ_ATTEMPTS_TEST_DATABASE_URL'];
 const describeDb = url && /e2e|test/i.test(url) ? describe : describe.skip;
+/** Names this file's connections, so `waiting` doesn't count another spec's, running beside it. */
+const connection = { connectionString: url, application_name: 'aca-attempts-spec' };
 
 // Away from UTC, so that a time written or read on the session's clock shows.
 const options = '-c timezone=America/Panama';
@@ -52,9 +54,9 @@ describeDb('quiz attempts against Postgres', () => {
   const attempts = () => prisma.quizAttempt.findMany({ where: { quizId }, include: { answers: true } });
 
   beforeAll(async () => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url, options }) });
-    holder = new Client({ connectionString: url });
-    watcher = new Client({ connectionString: url });
+    prisma = new PrismaClient({ adapter: new PrismaPg({ ...connection, options }) });
+    holder = new Client(connection);
+    watcher = new Client(connection);
     await Promise.all([holder.connect(), watcher.connect()]);
     students = new StudentQuizzesService(prisma as never, clock);
     teacher = new QuizzesService(prisma as never, clock);
@@ -158,7 +160,8 @@ describeDb('quiz attempts against Postgres', () => {
   const waiting = async (count: number) => {
     for (let tries = 0; tries < 200; tries++) {
       const { rows } = await watcher.query(
-        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND application_name = current_setting('application_name')
+          AND wait_event_type = 'Lock'`,
       );
       if (rows[0].n >= count) return;
       await new Promise((resolve) => setTimeout(resolve, 20));

@@ -48,6 +48,7 @@ import {
   QuizQuestionKind,
 } from '@/shared';
 import { firstValueFrom, from, Observable } from 'rxjs';
+import Auth from '../auth/auth';
 import { apiErrorMessage } from '../core/api-error-message';
 import { wallClockIn } from '../core/formatting';
 import { I18n } from '../core/i18n/i18n';
@@ -373,6 +374,8 @@ type Tab = 'questions' | 'schedule' | 'results';
             [missing]="missing()"
             [courseChanged]="courseChanged()"
             [saving]="saving()"
+            [grades]="grades()"
+            [active]="activeTab() === 'schedule'"
             (save)="save()"
             (schedule)="openScheduler($event)"
             (remove)="unschedule($event)"
@@ -387,6 +390,7 @@ type Tab = 'questions' | 'schedule' | 'results';
             <app-quiz-results-tab
               [quiz]="detail()"
               [groupId]="group()"
+              [grades]="grades()"
               (groupChange)="selectGroup($event)"
               (schedule)="selectTab('schedule')"
               (changed)="reloadDetail()"
@@ -440,6 +444,10 @@ export default class QuizEditor implements QuizLeaveGuarded {
   private readonly questionForm = viewChild(QuizQuestionForm);
   private readonly courseField = viewChild(QuizCourseCombobox);
   private readonly previewPage = viewChild(QuizPreview);
+  private readonly scheduleTab = viewChild(QuizScheduleTab);
+  readonly #auth = inject(Auth);
+  /** Who writes grades is offered to count the quiz for one (ACA-004 FR .18). */
+  protected readonly grades = computed(() => this.#auth.hasPermission('MANAGE_GRADES'));
   readonly #scheduler = quizScheduler();
   readonly #location = inject(Location);
   readonly #copy = quizCopier();
@@ -1145,11 +1153,16 @@ export default class QuizEditor implements QuizLeaveGuarded {
     }
   }
 
+  /** The draft, or a choice in the grade card, which saves apart. */
+  #unsaved(): boolean {
+    return this.dirty() || !!this.scheduleTab()?.gradeDirty();
+  }
+
   /** Leaving with unsaved changes asks first; closing or reloading the tab is covered by `beforeunload`. */
   canLeave(nextUrl = ''): boolean | Observable<boolean> {
     // The address of the quiz on the page, which a new one takes after its first save: nothing is left.
     if (nextUrl.split(/[?#]/)[0] === `/quizzes/${this.#holding}`) return true;
-    if (this.#leaving || !this.ready() || !this.dirty()) return true;
+    if (this.#leaving || !this.ready() || !this.#unsaved()) return true;
     const answer = firstValueFrom(
       this.#confirmation.confirm({
         title: this.t('editor.leaveTitle'),
@@ -1167,7 +1180,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
   }
 
   protected onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.#leaving || !this.ready() || !this.dirty()) return;
+    if (this.#leaving || !this.ready() || !this.#unsaved()) return;
     event.preventDefault();
     event.returnValue = '';
   }

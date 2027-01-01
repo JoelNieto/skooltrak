@@ -37,6 +37,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { formatScore, parseCell } from '@/shared';
 import { firstValueFrom } from 'rxjs';
+import { loaded } from '../core/loaded';
 import GradesForm from '../grades/grades-form';
 import {
   applyEdits,
@@ -95,6 +96,8 @@ export interface Gradebook {
       publishedAt: string | null;
       /** BR-ASM-001.11 */
       assignment: { id: string; title: string } | null;
+      /** The quiz the column takes its scores from (ACA-004 BR .16). */
+      quiz?: { id: string; title: string } | null;
     }[];
   }[];
   rows: {
@@ -203,7 +206,7 @@ let nextId = 0;
     }
   `,
   template: `
-    @let book = gradebook.value();
+    @let book = loadedBook();
     @let v = view();
     <div class="flex flex-wrap items-end gap-3">
       <ui-field label="Periodo" class="w-56">
@@ -373,6 +376,17 @@ let nextId = 0;
                         class="link link-hover inline-flex"
                         [attr.aria-label]="'Ver la asignación ' + column.assignment.title"
                         [title]="'Asignación: ' + column.assignment.title"
+                      >
+                        <ui-icon name="link" />
+                      </a>
+                    }
+                    @if (column.quiz) {
+                      <a
+                        [routerLink]="['/quizzes', column.quiz.id]"
+                        [queryParams]="{ tab: 'results' }"
+                        class="link link-hover inline-flex"
+                        [attr.aria-label]="'Ver el quiz ' + column.quiz.title"
+                        [title]="'Quiz: ' + column.quiz.title"
                       >
                         <ui-icon name="link" />
                       </a>
@@ -570,11 +584,16 @@ export default class GradebookGrid {
   protected readonly status = STATUS;
   protected readonly periodState = PERIOD_STATE;
   protected readonly selectedPeriod = computed(() => {
-    const book = this.gradebook.value();
+    const book = this.loadedBook();
     return book?.periods.find((p) => p.id === book.periodId) ?? null;
   });
+  /** The period to open a course on, when a link names one. */
+  public readonly initialPeriodId = input<string>();
   /** '' = the API's default (current period, first group). Reset when the course changes. */
-  public readonly periodId = linkedSignal<string, string>({ source: this.courseId, computation: () => '' });
+  public readonly periodId = linkedSignal<string, string>({
+    source: this.courseId,
+    computation: () => untracked(this.initialPeriodId) ?? '',
+  });
   public readonly classGroupId = linkedSignal<string, string>({ source: this.courseId, computation: () => '' });
 
   public readonly gradebook = httpResource<Gradebook>(() => {
@@ -586,6 +605,9 @@ export default class GradebookGrid {
     return { url: `/api/v1/gradebook/${courseId}`, params };
   });
 
+  /** Nothing after a failed request, so that the table can draw its error row. */
+  private readonly loadedBook = computed(() => loaded(this.gradebook));
+
   /** Unsaved cells of the view `key` (course, period, group). */
   protected readonly draft = signal<{ key: string; edits: Edits } | null>(null);
   protected readonly restored = signal(false);
@@ -594,7 +616,7 @@ export default class GradebookGrid {
   protected readonly conflicts = signal<ReadonlySet<string>>(new Set());
 
   protected readonly view = computed(() => {
-    const book = this.gradebook.value();
+    const book = this.loadedBook();
     if (!book) return null;
     const draft = this.draft();
     return applyEdits(book, draft?.key === viewKey(book) ? draft.edits : {});
@@ -602,12 +624,12 @@ export default class GradebookGrid {
 
   protected readonly hasEdits = computed(() => Object.keys(this.draft()?.edits ?? {}).length > 0);
   protected readonly editableColumns = computed(() => {
-    const book = this.gradebook.value();
+    const book = this.loadedBook();
     return book?.metric ? book.buckets.flatMap((b) => b.columns).length : 0;
   });
   /** Draft columns of the view, for "Publicar calificaciones" (FR-ASM-001.7). */
   protected readonly draftColumns = computed(() =>
-    (this.gradebook.value()?.buckets ?? []).flatMap((b) => b.columns).filter((c) => !c.published),
+    (this.loadedBook()?.buckets ?? []).flatMap((b) => b.columns).filter((c) => !c.published),
   );
   protected readonly publishing = signal(false);
   /** Columns saved in this session: ticked by default when publishing. */
@@ -628,7 +650,7 @@ export default class GradebookGrid {
   protected readonly selected = signal<string | null>(null);
   protected readonly panel = computed(() => {
     const key = this.selected();
-    const book = this.gradebook.value();
+    const book = this.loadedBook();
     const view = this.view();
     if (!key || !book || !view) return null;
     const columns = book.buckets.flatMap((b) => b.columns.map((c) => ({ ...c, bucket: b.name })));
@@ -656,7 +678,7 @@ export default class GradebookGrid {
   });
 
   protected readonly columnCount = computed(() => {
-    const columns = (this.gradebook.value()?.buckets ?? []).reduce((n, b) => n + b.columns.length, 0);
+    const columns = (this.loadedBook()?.buckets ?? []).reduce((n, b) => n + b.columns.length, 0);
     return columns + 3;
   });
 
@@ -677,9 +699,17 @@ export default class GradebookGrid {
   });
 
   constructor() {
+    // A period the address names and the school doesn't have: the API's default instead.
+    effect(() => {
+      const error = this.gradebook.error();
+      if (!(error instanceof HttpErrorResponse) || error.status !== 400) return;
+      untracked(() => {
+        if (this.periodId() && this.periodId() === this.initialPeriodId()) this.periodId.set('');
+      });
+    });
     // A new view (course, period or group) brings back its unsaved cells, if any were left.
     effect(() => {
-      const book = this.gradebook.value();
+      const book = this.loadedBook();
       if (!book) return;
       const key = viewKey(book);
       untracked(() => {
@@ -719,7 +749,7 @@ export default class GradebookGrid {
 
   /** Merges a change into the cell's edit, and drops the edit once the cell matches what is saved. */
   private updateEdit(key: string, patch: Partial<CellEdit>): void {
-    const book = this.gradebook.value();
+    const book = this.loadedBook();
     const draft = this.draft();
     if (!book?.metric || !draft) return;
     const saved = this.savedCell(book, key);
@@ -755,7 +785,7 @@ export default class GradebookGrid {
    * reason are covered by one reason asked for here (BR-ASM-001.8). Resolves to true once saved.
    */
   protected async save(): Promise<boolean> {
-    const book = this.gradebook.value();
+    const book = this.loadedBook();
     const draft = this.draft();
     const view = this.view();
     if (!book?.periodId || !draft || !view) return false;
@@ -801,7 +831,7 @@ export default class GradebookGrid {
     if (!view || view.invalid) return;
     if (view.changed && !(await this.save())) return;
 
-    const book = this.gradebook.value();
+    const book = this.loadedBook();
     const drafts = this.draftColumns();
     if (!book || !drafts.length) return;
     const chosen = await firstValueFrom(
@@ -874,7 +904,7 @@ export default class GradebookGrid {
   }
 
   protected columnTitle(index: number): string {
-    return this.gradebook.value()?.buckets.flatMap((b) => b.columns)[index]?.title ?? '';
+    return this.loadedBook()?.buckets.flatMap((b) => b.columns)[index]?.title ?? '';
   }
 
   protected errorId(key: string): string {
@@ -887,7 +917,7 @@ export default class GradebookGrid {
 
   /** FR-ASM-001.13: the CSV of this period and group, as saved (unsaved cells are not in it). */
   protected async exportCsv(): Promise<void> {
-    const book = this.gradebook.value();
+    const book = this.loadedBook();
     if (!book) return;
     const params: Record<string, string> = {};
     if (book.periodId) params['periodId'] = book.periodId;
@@ -936,7 +966,7 @@ export default class GradebookGrid {
   }
 
   newGrade(): void {
-    const periodId = this.gradebook.value()?.periodId;
+    const periodId = this.loadedBook()?.periodId;
     if (!periodId) return;
     this.#modal
       .open(GradesForm, {

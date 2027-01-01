@@ -13,8 +13,10 @@ import { formatsFor } from '@/shared';
 const es = formatsFor('es');
 
 const HOUR = 60 * 60 * 1000;
-const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
-const later = (days: number) => new Date(Date.now() + days * 24 * HOUR).toISOString();
+// A fixed midday, which the tests' clock reads too: "an hour ago" is then today whenever the suite runs.
+const NOW = new Date(2026, 11, 8, 12, 0).getTime();
+const ago = (hours: number) => new Date(NOW - hours * HOUR).toISOString();
+const later = (days: number) => new Date(NOW + days * 24 * HOUR).toISOString();
 
 const ch = (over: Partial<ChannelSummary>): ChannelSummary => ({
   id: 'c',
@@ -108,6 +110,10 @@ describe('Channels list (COM-005-S04)', () => {
   let fixture: ComponentFixture<Channels>;
   let http: HttpTestingController;
   const auth = { hasPermission: () => true, isParent: () => false, isStudent: () => false, meId: () => 'me' };
+
+  // Only the date is faked: the timers stay real.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+  afterEach(() => vi.useRealTimers());
 
   async function setup(list: ChannelSummary[] | null, user: Partial<typeof auth> = {}) {
     TestBed.configureTestingModule({

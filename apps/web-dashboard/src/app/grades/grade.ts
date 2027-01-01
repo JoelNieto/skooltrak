@@ -23,6 +23,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { HttpClient, httpResource } from '@angular/common/http';
 import { filter, switchMap } from 'rxjs';
+import Auth from '../auth/auth';
 import StudentGradeForm from './student-grade-form';
 
 type GradeDetail = {
@@ -31,6 +32,8 @@ type GradeDetail = {
   published?: boolean;
   comments?: string;
   courseId?: string;
+  /** The quiz the column takes its scores from (ACA-004 BR .16). */
+  quizId?: string | null;
   bucket?: { name?: string | null } | null;
   course?: {
     id?: string;
@@ -104,6 +107,14 @@ type GradeDetail = {
               >/
               {{ grade.bucket?.name }}
             </div>
+            @if (grade.quizId && auth.hasPermission('MANAGE_QUIZZES')) {
+              <p class="text-sm text-ink-muted" data-testid="grade-from-quiz">
+                Las notas vienen de un quiz.
+                <a class="link link-primary" [routerLink]="['/quizzes', grade.quizId]" [queryParams]="{ tab: 'results' }">
+                  Ver el quiz
+                </a>
+              </p>
+            }
 
             <lib-editor-viewer class="type-body" [innerHTML]="grade.comments" />
           </div>
@@ -205,6 +216,7 @@ export default class Grade {
   #modal = inject(Modal);
   #confirmation = inject(Confirmation);
   #toast = inject(Toast);
+  protected readonly auth = inject(Auth);
   public gradeResource = httpResource<GradeDetail>(() => `/api/v1/grades/${this.id()}/with-course`);
 
   public metric = computed(() => this.gradeResource.value()?.course?.studyPlan?.gradeMetric);

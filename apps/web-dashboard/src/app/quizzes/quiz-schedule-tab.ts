@@ -11,12 +11,13 @@ import {
   UiInput,
   UiRadio,
 } from '#/ui';
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
 import type { QuizDetail, QuizGroup } from '@/api-client-dashboard';
 import type { QuizIssueCode } from '@/shared';
 import { I18n } from '../core/i18n/i18n';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
+import { QuizGradebookSettings } from './quiz-gradebook-settings';
 import { differsFromReader, MissingItem } from './quiz-schedule-state';
 import { QuizStateBadge } from './quiz-state-badge';
 import { QuizWindow } from './quiz-window';
@@ -32,6 +33,7 @@ import { QuizWindow } from './quiz-window';
     EmptyState,
     FormField,
     Icon,
+    QuizGradebookSettings,
     QuizStateBadge,
     QuizWindow,
     UiCheckbox,
@@ -107,6 +109,10 @@ import { QuizWindow } from './quiz-window';
           </ui-choice>
         </div>
       </section>
+
+      @if (grades() && shown()) {
+        <app-quiz-gradebook-settings [quiz]="quiz()!" [courseChanged]="courseChanged()" />
+      }
 
       <section class="flex flex-col gap-3">
         <h2 class="text-lg font-semibold">{{ t('schedule.groups') }}</h2>
@@ -244,6 +250,19 @@ export class QuizScheduleTab {
   /** The draft is of another course than the saved one, whose groups these are. */
   readonly courseChanged = input(false);
   readonly saving = input(false);
+  /** The person writes grades, so the quiz can count for one (ACA-004 FR .18). */
+  readonly grades = input(false);
+  /** The tab is the one on screen. */
+  readonly active = input(false);
+
+  /** The grade card reads the gradebook from the first time the tab shows, and stays with its choices. */
+  protected readonly shown = linkedSignal<boolean, boolean>({
+    source: this.active,
+    computation: (active, previous) => active || !!previous?.value,
+  });
+  private readonly gradeSettings = viewChild(QuizGradebookSettings);
+  /** Something chosen in the grade card isn't saved. */
+  readonly gradeDirty = computed(() => this.gradeSettings()?.dirty() ?? false);
 
   readonly save = output<void>();
   /** A group's button, or null for the main one. */

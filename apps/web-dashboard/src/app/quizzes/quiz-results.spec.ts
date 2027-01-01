@@ -206,7 +206,7 @@ describe('A quiz’s results @FR-ACA-004.15 @FR-ACA-004.17', () => {
         ),
         provideHttpClient(withInterceptors([languageInterceptor])),
         provideHttpClientTesting(),
-        { provide: Auth, useValue: { isAdmin } },
+        { provide: Auth, useValue: { isAdmin, hasPermission: () => false } },
         { provide: Store, useValue: { currentSchoolId: signal('s1') } },
         { provide: Toast, useValue: toast },
         { provide: Confirmation, useValue: { confirm } },

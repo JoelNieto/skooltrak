@@ -41,8 +41,14 @@ describe('Finanzas › Catálogo @FR-FIN-001.5', () => {
       Array.from(element.querySelectorAll('button')).find(
         (b) => b.textContent?.trim() === 'Asignar',
       ) as HTMLButtonElement;
+    // A first load over 200 ms shows the skeleton, which then stays a moment (`listState`): the rows wait for it.
+    const rowsDrawn = () =>
+      vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(element.querySelector('[data-testid="fee-item-row"]')).not.toBeNull();
+      });
     await settle();
-    return { open, closed, settle, request, element, assign };
+    return { open, closed, settle, rowsDrawn, request, element, assign };
   }
 
   it('passes the loaded concepts to "Asignar concepto" while they reload after a close', async () => {
@@ -64,12 +70,13 @@ describe('Finanzas › Catálogo @FR-FIN-001.5', () => {
   });
 
   it('keeps the currency of the amounts while the concepts reload', async () => {
-    const { closed, settle, request, element, assign } = await setup();
+    const { closed, settle, rowsDrawn, request, element, assign } = await setup();
     request('fee-items').flush(ITEMS);
     request('fee-targets').flush(TARGETS);
     await settle();
     request('fee-assignments').flush([]);
     await settle();
+    await rowsDrawn();
     const row = () => element.querySelector('[data-testid="fee-item-row"]')?.textContent ?? '';
     const loaded = row();
     expect(loaded).toContain('€');
@@ -94,12 +101,12 @@ describe('Finanzas › Catálogo @FR-FIN-001.5', () => {
   });
 
   it('still renders when the targets request fails', async () => {
-    const { settle, request, element, assign } = await setup();
+    const { settle, rowsDrawn, request, element, assign } = await setup();
     request('fee-items').flush(ITEMS);
     request('fee-targets').flush('boom', { status: 500, statusText: 'Server Error' });
     await settle();
+    await rowsDrawn();
 
-    expect(element.querySelector('[data-testid="fee-item-row"]')).not.toBeNull();
     expect(
       element.querySelector('select[aria-label="Año escolar"]')?.querySelectorAll('option').length,
     ).toBeGreaterThan(0);

@@ -14,7 +14,7 @@ interface GradebookCourses {
 /**
  * Sidebar *Libro de calificaciones* (`/teacher/gradebook`, FR-ASM-001.1): opens the course graded
  * most recently, with a course switcher. With nothing graded yet, the teacher picks a course.
- * `?course=<id>` keeps the choice in the URL.
+ * `?course=<id>` keeps the choice in the URL. `?period=<id>` opens that period of it, as the links of a quiz do.
  */
 @Component({
   selector: 'app-gradebook-page',
@@ -50,7 +50,7 @@ interface GradebookCourses {
               }
             </select>
           </ui-field>
-          <app-gradebook-grid [courseId]="course.id" />
+          <app-gradebook-grid [courseId]="course.id" [initialPeriodId]="period()" />
         </div>
       </div>
     } @else {
@@ -79,6 +79,8 @@ interface GradebookCourses {
 export default class GradebookPage {
   /** `?course=`, bound by the router. */
   public readonly course = input<string>();
+  /** `?period=`, applied when the course opens; changing the course here drops it. */
+  public readonly period = input<string>();
   #store = inject(Store);
   #router = inject(Router);
 

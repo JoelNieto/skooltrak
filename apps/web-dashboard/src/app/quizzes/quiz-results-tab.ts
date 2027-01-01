@@ -32,6 +32,7 @@ import { I18n } from '../core/i18n/i18n';
 import { loadErrorText } from '../core/load-error-text';
 import { keptValue } from '../core/loaded';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
+import { QuizGradebookCard } from './quiz-gradebook-card';
 import { plainText } from './quiz-editor-state';
 import { differsFromReader } from './quiz-schedule-state';
 import { scorePercent, scoreText } from './quiz-score';
@@ -56,6 +57,7 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
     EmptyState,
     Icon,
     Meter,
+    QuizGradebookCard,
     QuizStateBadge,
     RouterLink,
     Skeleton,
@@ -198,6 +200,16 @@ const PROGRESS_LOOK: Record<QuizStudentProgress, { tone: BadgeTone; icon: UiIcon
           </div>
         </section>
 
+        @if (grades()) {
+          <app-quiz-gradebook-card
+            [quizId]="quiz()!.id"
+            [courseId]="quiz()!.course.id"
+            [secondary]="!!data.totals.leftToGrade || (data.hasWritten && !data.publish.published && data.publish.canPublish)"
+            [version]="gradebookVersion()"
+            (schedule)="schedule.emit()"
+          />
+        }
+
         <section class="flex flex-col gap-3" data-testid="results-students">
           <h2 class="text-lg font-semibold">{{ t('results.students') }}</h2>
           @if (data.students.length) {
@@ -319,6 +331,8 @@ export class QuizResultsTab {
   readonly quiz = input.required<QuizDetail | null>();
   /** `?group=`: the group whose results show; without one, the API's first. */
   readonly groupId = input<string>();
+  /** The person writes grades, so the scores can go to the gradebook (ACA-004 FR .18). */
+  readonly grades = input(false);
 
   /** To the *Programación* tab. */
   readonly schedule = output<void>();
@@ -337,6 +351,8 @@ export class QuizResultsTab {
   protected readonly look = PROGRESS_LOOK;
   protected readonly busy = signal(false);
   protected readonly announcement = signal('');
+  /** Goes up when what the gradebook card says may have changed. */
+  protected readonly gradebookVersion = signal(0);
   protected readonly isAdmin = computed(() => this.#auth.isAdmin());
 
   protected readonly scheduled = computed(() => !!this.quiz()?.groups.some((group) => group.schedule));
@@ -476,6 +492,7 @@ export class QuizResultsTab {
     this.announcement.set('');
     this.#refreshing = true;
     this.results.reload();
+    this.gradebookVersion.update((v) => v + 1);
   }
 
   protected onVisibility(): void {
@@ -525,6 +542,7 @@ export class QuizResultsTab {
       if (this.selected() === results.classGroupId) this.results.set(results);
       this.#toast.showSuccess(this.t(done));
       this.announcement.set(this.t(done));
+      this.gradebookVersion.update((v) => v + 1);
       this.changed.emit();
     } catch (error) {
       this.#toast.showError(apiErrorMessage(error, this.t(failed)));

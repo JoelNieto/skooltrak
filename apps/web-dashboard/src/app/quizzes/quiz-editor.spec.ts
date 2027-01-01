@@ -12,6 +12,7 @@ import { Confirmation, Toast } from '#/ui';
 import { provideI18n } from '../core/i18n/i18n';
 import { languageInterceptor } from '../core/language.interceptor';
 import { DASHBOARD_ROUTES } from '../dashboard.routes';
+import Auth from '../auth/auth';
 import Store from '../core/store';
 import { RAW_KEY, speakEnglish } from '../testing/language';
 import { differing, screenText, spanishLeft } from '../testing/screen';
@@ -200,6 +201,7 @@ describe('Quiz editor @FR-ACA-004.2 @FR-ACA-004.3', () => {
         provideHttpClient(withInterceptors([languageInterceptor])),
         provideHttpClientTesting(),
         { provide: Store, useValue: { currentSchoolId: signal('s1') } },
+        { provide: Auth, useValue: { isAdmin: signal(false), hasPermission: () => false } },
         { provide: Toast, useValue: toast },
         { provide: Confirmation, useValue: { confirm } },
       ],

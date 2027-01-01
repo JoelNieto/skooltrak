@@ -6,6 +6,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { enrolledIn } from '../courses/course-roster';
 import { GradeAccessService, NOT_ENROLLED } from '../grades/grade-access.service';
 import { GradesService } from '../grades/grades.service';
+import { holdColumns } from '../grades/hold-columns';
 import { alertInBackground } from '../grades/homeroom-alerts';
 import {
   COMMENT_MAX,
@@ -13,7 +14,7 @@ import {
 } from '../grades/grade-revisions';
 import { pickCurrentPeriod } from '../home/home-period';
 import { CLOCK, Clock, schoolLocalTime } from '../home/home-time';
-import { canWriteGrades, gradeDeadline, periodState } from '../periods/period-state';
+import { assertPeriodWritable, canWriteGrades, gradeDeadline, periodState } from '../periods/period-state';
 import { loadSchoolPeriods } from '../periods/school-periods';
 import { PrismaService } from '../prisma.service';
 import {
@@ -304,6 +305,7 @@ export class GradebookService {
       where: { id: courseId },
       select: {
         organizationId: true,
+        schoolId: true,
         studyPlan: { select: planMetricSelect({ minimum: true, maximum: true }) },
       },
     });
@@ -316,7 +318,7 @@ export class GradebookService {
     const [grades, roster] = await Promise.all([
       this.prisma.grade.findMany({
         where: { id: { in: gradeIds } },
-        select: { id: true, courseId: true, periodId: true, published: true },
+        select: { id: true, courseId: true, periodId: true },
       }),
       this.prisma.student.findMany({
         where: {
@@ -348,20 +350,34 @@ export class GradebookService {
     }
     if (invalid.length) throw new BadRequestException({ message: CELLS_INVALID, cells: invalid });
 
+    const published = new Set<string>();
     try {
       const saved = await this.prisma.$transaction(
-        (tx) =>
-          writeCells(tx, input.cells, {
-            isPublished: (gradeId) => !!gradeById.get(gradeId)?.published,
+        async (tx) => {
+          // What was read above may have changed since: the columns are read again, held.
+          const held = await holdColumns(tx, gradeIds);
+          const here = new Set(held.filter((g) => g.courseId === courseId && g.periodId === input.periodId).map((g) => g.id));
+          const gone = input.cells.filter((cell) => !here.has(cell.gradeId));
+          if (gone.length) {
+            throw new BadRequestException({
+              message: CELLS_INVALID,
+              cells: gone.map(({ gradeId, studentId }) => ({ gradeId, studentId, reason: COLUMN_INVALID })),
+            });
+          }
+          await assertPeriodWritable(tx, user, input.periodId, course.schoolId, this.clock.now());
+          for (const column of held) if (column.published) published.add(column.id);
+          return writeCells(tx, input.cells, {
+            isPublished: (gradeId) => published.has(gradeId),
             reason: input.reason,
             actorId: user?.userId ?? null,
-          }),
+          });
+        },
         { timeout: 15_000 },
       );
       // BR-ASM-001.12: saved published cells below the pass mark alert the homeroom teacher.
       const publishedCells = new Map<string, string[]>();
       for (const cell of input.cells) {
-        if (!gradeById.get(cell.gradeId)?.published) continue;
+        if (!published.has(cell.gradeId)) continue;
         publishedCells.set(cell.gradeId, [...(publishedCells.get(cell.gradeId) ?? []), cell.studentId]);
       }
       for (const [gradeId, ids] of publishedCells) {
@@ -387,7 +403,7 @@ export class GradebookService {
     const ids = [...new Set(gradeIds)];
     const columns = await this.prisma.grade.findMany({
       where: { id: { in: ids } },
-      select: { id: true, courseId: true, periodId: true, published: true },
+      select: { id: true, courseId: true, periodId: true },
     });
     const foreign = ids.filter((id) => !columns.some((c) => c.id === id && c.courseId === courseId));
     if (foreign.length) throw new BadRequestException(COLUMN_INVALID);
@@ -396,12 +412,29 @@ export class GradebookService {
       await this.access.assertPeriodWritable(user, periodId, courseId, this.clock.now());
     }
 
-    const drafts = columns.filter((c) => !c.published).map((c) => c.id);
+    const drafts = await this.prisma.$transaction(
+      async (tx) => {
+        const held = await holdColumns(tx, ids, 'publish');
+        if (held.length !== ids.length || held.some((c) => c.courseId !== courseId)) {
+          throw new BadRequestException(COLUMN_INVALID);
+        }
+        const { schoolId } = await tx.course.findUniqueOrThrow({ where: { id: courseId }, select: { schoolId: true } });
+        for (const periodId of new Set(held.map((c) => c.periodId))) {
+          await assertPeriodWritable(tx, user, periodId, schoolId, this.clock.now());
+        }
+        // One published meanwhile is left to whoever published it, who also notifies it.
+        const still = held.filter((c) => !c.published).map((c) => c.id);
+        if (still.length) {
+          await tx.grade.updateMany({
+            where: { id: { in: still } },
+            data: { published: true, publishedAt: new Date(), publishedById: user?.userId ?? null },
+          });
+        }
+        return still;
+      },
+      { timeout: 15_000 },
+    );
     if (!drafts.length) return { gradeIds: [] };
-    await this.prisma.grade.updateMany({
-      where: { id: { in: drafts }, published: false },
-      data: { published: true, publishedAt: new Date(), publishedById: user?.userId ?? null },
-    });
     // Emails and homeroom alerts go out after the response: the teacher doesn't wait on them.
     void this.notify(drafts);
     for (const id of drafts) alertInBackground(this.prisma, id, { actorUserId: user?.userId ?? null });

@@ -1,5 +1,6 @@
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
+import { NotFoundException } from '@nestjs/common';
 import { StudentGradesService } from './student-grades.service';
 
 const decimal = (n: number) => ({ toNumber: () => n });
@@ -40,30 +41,47 @@ describe('StudentGradesService', () => {
 
 /** ASM-001-S04: the grade page's score dialog follows BR .8 too. */
 describe('StudentGradesService writes on published grades', () => {
-  function build(score: number | null) {
+  const user = { userId: 'u-teacher', organizationId: 'org-1', role: 'TEACHER' } as never;
+
+  /** `published` and `columnGone` are the column as the transaction finds it once it holds it. */
+  function build(score: number | null, { published = true, columnGone = false, rowGone = false, closed = false } = {}) {
     const revisions: unknown[] = [];
     const tx = {
+      $queryRaw: jest.fn(async (strings: TemplateStringsArray) =>
+        strings[0].includes('FROM "grades"') && !columnGone
+          ? [{ id: 'GR1', courseId: 'C1', periodId: 'P1', published }]
+          : [],
+      ),
+      course: { findUniqueOrThrow: jest.fn().mockResolvedValue({ schoolId: 'SCH1' }) },
+      period: { findUnique: jest.fn().mockResolvedValue({ name: 'Trimestre 1', endDate: new Date('2099-12-31') }) },
+      school: { findUnique: jest.fn().mockResolvedValue({ timezone: 'America/Panama', gradeGraceDays: 5 }) },
+      schoolPeriodClosure: { findUnique: jest.fn().mockResolvedValue(closed ? { id: 'closure' } : null) },
       studentGrade: {
-        findUniqueOrThrow: jest.fn().mockResolvedValue({ score: score === null ? null : decimal(score) }),
-        findUnique: jest.fn().mockResolvedValue(score === null ? null : { score: decimal(score) }),
-        update: jest.fn().mockResolvedValue({ id: 'SG1' }),
-        upsert: jest.fn().mockResolvedValue({ id: 'SG1' }),
+        findUnique: jest.fn(async ({ select }) => {
+          if (select.gradeId) return { gradeId: 'GR1' };
+          return rowGone ? null : { score: score === null ? null : decimal(score), excused: false };
+        }),
+        createMany: jest.fn(),
+        update: jest.fn().mockResolvedValue({ id: 'SG1', gradeId: 'GR1', studentId: 'S1' }),
       },
       studentGradeRevision: { createMany: jest.fn(async ({ data }) => revisions.push(...data)) },
     };
-    const prisma = { $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)) };
-    return { service: new StudentGradesService(prisma as never), tx, revisions };
+    const prisma = {
+      $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+      grade: { findUnique: jest.fn().mockResolvedValue(null) },
+    };
+    return { service: new StudentGradesService(prisma as never), tx, prisma, revisions };
   }
 
   it('refuses a changed published score without a reason (BR-ASM-001.8)', async () => {
     const { service, tx } = build(2);
-    await expect(service.update('SG1', { id: 'SG1', score: 3 }, true, 'u-teacher')).rejects.toThrow('Indica el motivo del cambio');
+    await expect(service.update('SG1', { id: 'SG1', score: 3 }, user)).rejects.toThrow('Indica el motivo del cambio');
     expect(tx.studentGrade.update).not.toHaveBeenCalled();
   });
 
   it('writes a revision with the previous and new score', async () => {
     const { service, revisions } = build(2);
-    await service.update('SG1', { id: 'SG1', score: 3, reason: 'Recalificada' }, true, 'u-teacher');
+    await service.update('SG1', { id: 'SG1', score: 3, reason: 'Recalificada' }, user);
     expect(revisions).toEqual([
       { studentGradeId: 'SG1', previousScore: 2, score: 3, excused: false, reason: 'Recalificada', changedById: 'u-teacher' },
     ]);
@@ -75,8 +93,8 @@ describe('StudentGradesService writes on published grades', () => {
       [{ id: 'SG1', score: 2 }, true],
       [{ id: 'SG1', comments: 'Bien' }, true],
     ] as const) {
-      const { service, revisions } = build(2);
-      await service.update('SG1', input, published, 'u-teacher');
+      const { service, revisions } = build(2, { published });
+      await service.update('SG1', input, user);
       expect(revisions).toEqual([]);
     }
   });
@@ -84,10 +102,25 @@ describe('StudentGradesService writes on published grades', () => {
   it('asks for a reason when a first score is added to a published grade', async () => {
     const { service, revisions } = build(null);
     const input = { gradeId: 'GR1', studentId: 'S1', score: 4 };
-    await expect(service.create(input, true, 'u-teacher')).rejects.toThrow('Indica el motivo del cambio');
-    await service.create({ ...input, reason: 'Entregó tarde' }, true, 'u-teacher');
+    await expect(service.create(input, user)).rejects.toThrow('Indica el motivo del cambio');
+    await service.create({ ...input, reason: 'Entregó tarde' }, user);
     expect(revisions).toEqual([
       { studentGradeId: 'SG1', previousScore: null, score: 4, excused: false, reason: 'Entregó tarde', changedById: 'u-teacher' },
     ]);
+  });
+
+  it.each([
+    ['its column', { columnGone: true }],
+    ['the score', { rowGone: true }],
+  ])('answers 404 when %s was removed meanwhile, and writes nothing', async (_what, gone) => {
+    const { service, tx } = build(2, gone);
+    await expect(service.update('SG1', { id: 'SG1', score: 3 }, user)).rejects.toBeInstanceOf(NotFoundException);
+    expect(tx.studentGrade.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the period was closed meanwhile @BR-ASM-002.3', async () => {
+    const { service, tx } = build(2, { closed: true });
+    await expect(service.create({ gradeId: 'GR1', studentId: 'S1', score: 4 }, user)).rejects.toThrow('está cerrado');
+    expect(tx.studentGrade.createMany).not.toHaveBeenCalled();
   });
 });

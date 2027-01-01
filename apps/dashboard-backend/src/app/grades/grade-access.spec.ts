@@ -271,7 +271,7 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
     it('grades their own course', async () => {
       const { studentGradesCtrl, studentGradesService, gradesCtrl, gradesService } = build();
       await studentGradesCtrl.update(TEACHER as never, { id: 'SG1', score: 4 } as never);
-      expect(studentGradesService.update).toHaveBeenCalledWith('SG1', { id: 'SG1', score: 4 }, true, 'u-teacher');
+      expect(studentGradesService.update).toHaveBeenCalledWith('SG1', { id: 'SG1', score: 4 }, TEACHER.user);
       await gradesCtrl.update(TEACHER as never, { id: 'GR2', published: true } as never);
       expect(gradesService.update).toHaveBeenCalled();
     });

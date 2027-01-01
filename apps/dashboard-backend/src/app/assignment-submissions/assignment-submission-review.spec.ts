@@ -24,7 +24,7 @@ describe('AssignmentSubmissionsService.setReviewed (BR-HOM-001.17)', () => {
     };
     const config = { get: jest.fn().mockReturnValue('test') };
     const request = { user: { userId: 'user-teacher', organizationId: ORG, role } };
-    const service = new AssignmentSubmissionsService(prisma as never, config as never, request as never);
+    const service = new AssignmentSubmissionsService(prisma as never, config as never, request as never, {} as never);
     return { service, prisma };
   }
 

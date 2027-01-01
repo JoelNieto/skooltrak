@@ -122,11 +122,11 @@ export const WORK_ERRORS = {
   },
   quizNotCounting: {
     es: 'Marca que el quiz cuenta para la nota y elige su categoría y periodo',
-    en: 'Mark the quiz as counting for the grade and choose its category and period',
+    en: 'Mark the quiz as counting toward the grade and choose its category and period',
   },
   quizCountsNeedsBoth: {
     es: 'Para que el quiz cuente para la nota, elige su categoría y periodo',
-    en: 'For the quiz to count for the grade, choose its category and period',
+    en: 'For the quiz to count toward the grade, choose its category and period',
   },
   quizCategoryNotInCourse: {
     es: 'La categoría no es de este curso',

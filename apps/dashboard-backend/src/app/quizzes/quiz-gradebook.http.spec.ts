@@ -122,7 +122,7 @@ describe('/v1/quizzes/:id/gradebook over HTTP (ACA-004-S07) @FR-ACA-004.18 @FR-A
 
   it.each([
     ['PATCH', {}, 'counts debe ser verdadero o falso', 'counts must be true or false'],
-    ['PATCH', { counts: true }, 'Para que el quiz cuente para la nota, elige su categoría y periodo', 'For the quiz to count for the grade, choose its category and period'],
+    ['PATCH', { counts: true }, 'Para que el quiz cuente para la nota, elige su categoría y periodo', 'For the quiz to count toward the grade, choose its category and period'],
     ['PATCH', { ...SETTINGS, bucketId: 'B-other' }, 'La categoría no es de este curso', 'The category isn’t part of this course'],
     ['PATCH', { ...SETTINGS, periodId: 'T-old' }, 'El periodo no es del año escolar actual de la escuela', 'The period isn’t part of the school’s current year'],
     ['POST', { cells: [] }, 'Elige entre 1 y 1000 notas para enviar', 'Choose between 1 and 1000 grades to send'],
@@ -142,7 +142,7 @@ describe('/v1/quizzes/:id/gradebook over HTTP (ACA-004-S07) @FR-ACA-004.18 @FR-A
   it('saves the settings, sends, and tells in both languages what no longer can change', async () => {
     expect((await call('GET')).body).toMatchObject({ counts: false, reasons: ['NOT_COUNTING'] });
     expect((await call('POST', { cells: [cell] }, { language: 'en' })).body.message).toBe(
-      'Mark the quiz as counting for the grade and choose its category and period',
+      'Mark the quiz as counting toward the grade and choose its category and period',
     );
     expect(await call('PATCH', SETTINGS)).toMatchObject({ status: 200, body: { canSend: true } });
     for (const [language, message] of [

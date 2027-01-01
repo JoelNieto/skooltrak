@@ -41,6 +41,12 @@ import { INVITED_ROLE_NAMES, InvitedRole, sendEmail, sendMagicLinkEmail, sendUse
 /** Enrollment codes older than this are considered expired and must be regenerated. */
 export const ENROLLMENT_CODE_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 
+/** What the screens use of the caller's own teacher and student records. */
+const PROFILE_RECORDS = {
+  teacher: { select: { id: true } },
+  student: { select: { id: true, classGroupId: true } },
+} as const;
+
 /** Rate-limit windows for identity-proving endpoints. */
 const JOIN_REQUEST_LIMIT = 10;
 const JOIN_REQUEST_WINDOW_MS = 15 * 60 * 1000;
@@ -186,8 +192,7 @@ export class AuthService {
       where: { id: userId },
       include: {
         role: { include: { permissions: true, organization: true } },
-        teacher: true,
-        student: true,
+        ...PROFILE_RECORDS,
         organization: true,
       },
     });
@@ -220,8 +225,7 @@ export class AuthService {
       data: { themePreference },
       include: {
         role: { include: { permissions: true, organization: true } },
-        teacher: true,
-        student: true,
+        ...PROFILE_RECORDS,
         organization: true,
       },
     });
@@ -838,6 +842,7 @@ export class AuthService {
 
     const student = await this.prisma.student.findUnique({
       where: { enrollmentCode },
+      omit: { enrollmentCode: false, enrollmentCodeGeneratedAt: false },
       include: {
         school: { include: { organization: true } },
         parents: { select: { id: true, userId: true } },

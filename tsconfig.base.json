@@ -19,6 +19,7 @@
       "@/auth": ["libs/auth/src/index.ts"],
       "@/auth/errors": ["libs/auth/src/lib/errors/index.ts"],
       "@/auth/pick-fields": ["libs/auth/src/lib/pick-fields.ts"],
+      "@/auth/prisma-omit": ["libs/auth/src/lib/prisma-omit.ts"],
       "@/ui": ["libs/ui/src/index.ts"],
       "#/ui": ["libs/ui/src/index.ts"],
       "@generated/prisma": ["generated/prisma/client"],

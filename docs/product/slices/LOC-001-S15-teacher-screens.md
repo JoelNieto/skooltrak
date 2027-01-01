@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .9, .13 (the gradebook's CSV) · BR-LOC-001.7, .8, .10, .11 |
-| **Status** | In review |
+| **Status** | Done |
 | **Estimate** | 8 days, built in two parts: gradebook; home and attendance |
 
 ## User-visible outcome

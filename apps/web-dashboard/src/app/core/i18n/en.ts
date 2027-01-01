@@ -182,7 +182,6 @@ export const en: Translation = {
     teachersSection: 'Teachers',
     mySchedule: 'My schedule',
     gradebook: 'Gradebook',
-    reports: 'Reports',
     administration: 'Administration',
     finance: 'Finance',
     accountsAndCharges: 'Accounts and charges',

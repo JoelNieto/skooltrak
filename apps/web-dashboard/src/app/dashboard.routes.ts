@@ -491,9 +491,9 @@ export const DASHBOARD_ROUTES: Route[] = [
         ...withTexts(studentTexts),
       },
       {
+        // The sample attendance page is gone; saved links land on the home.
         path: 'teacher/attendance',
-        canActivate: [permissionGuard('MANAGE_ATTENDANCE')],
-        loadComponent: () => import('./teacher/teacher-attendance'),
+        redirectTo: 'home',
       },
       {
         path: 'teacher/gradebook',
@@ -579,9 +579,9 @@ export const DASHBOARD_ROUTES: Route[] = [
         ...withTexts(directTexts),
       },
       {
+        // The empty reports page is gone; saved links land on the home.
         path: 'teacher/reports',
-        canActivate: [permissionGuard('VIEW_GRADES')],
-        loadComponent: () => import('./teacher/teacher-reports'),
+        redirectTo: 'home',
       },
       {
         path: 'parent/portal',

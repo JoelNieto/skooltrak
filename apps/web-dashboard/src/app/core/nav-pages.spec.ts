@@ -158,3 +158,38 @@ describe('the menu’s Quizzes @FR-ACA-004.8', () => {
     expect(labels(role, [...permissions]).includes('Quizzes')).toBe(shown);
   });
 });
+
+describe('the teacher’s menu', () => {
+  it('has Mi horario and Libro de calificaciones, and no sample Asistencia or Reportes pages', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: Auth,
+          useValue: {
+            user: signal({ id: 't1' }),
+            hasPermission: (p: string) => ['VIEW_SCHEDULES', 'MANAGE_ATTENDANCE', 'MANAGE_GRADES', 'VIEW_GRADES'].includes(p),
+            isAdmin: () => false,
+            isStudent: () => false,
+            isParent: () => false,
+            isTeacher: () => true,
+          },
+        },
+        { provide: CommunicationApi, useValue: { unread: { hasValue: () => false, value: () => undefined } } },
+        { provide: NotificationsBadge, useValue: { unread: { hasValue: () => false, value: () => 0 } } },
+      ],
+    });
+    const nav = TestBed.inject(NavPages);
+    const teachers = nav.sections().find((s) => s.title === 'Docentes');
+
+    expect(teachers?.items.map((i) => i.label)).toEqual(['Mi horario', 'Libro de calificaciones']);
+    const palette = nav.pages();
+    expect(palette.map((p) => p.label)).not.toContain('Asistencia');
+    expect(palette.map((p) => p.label)).not.toContain('Reportes');
+    const links = palette.map((p) => p.link.join('/'));
+    expect(links).not.toContain('//teacher/attendance');
+    expect(links).not.toContain('//teacher/reports');
+  });
+});

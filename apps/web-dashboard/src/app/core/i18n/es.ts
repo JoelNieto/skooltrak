@@ -31,7 +31,6 @@ export const es = {
     teachersSection: 'Docentes',
     mySchedule: 'Mi horario',
     gradebook: 'Libro de calificaciones',
-    reports: 'Reportes',
     administration: 'Administración',
     finance: 'Finanzas',
     accountsAndCharges: 'Cuentas y cobros',

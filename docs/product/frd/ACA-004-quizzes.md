@@ -95,7 +95,7 @@ No new permission keys.
 
 **Results and grades**
 - **BR-ACA-004.13**: **Publishing.** A quiz with written answers needs the group to be closed and none left to grade: `409 Faltan respuestas por calificar`. It can't be undone by the teacher; an administrator can (as in ASM-001 BR .9). A quiz with no written answers has no publishing step: each score shows at hand-in, and the group's results count as published when it closes.
-- **BR-ACA-004.14**: **Right and wrong answers** (the points per question and the correct options) are shown to a student only when the group's results are published **and** the quiz has closed for every group. A student who finishes early sees their score but can't pass the answers on. A teacher can turn them off for a quiz.
+- **BR-ACA-004.14**: **Right and wrong answers** (the points per question and the correct options) are shown to a student only when the group's results are published **and** the quiz has closed for every group and for every student with their own closing time (FR .22). A student who finishes early sees their score but can't pass the answers on. A teacher can turn them off for a quiz.
 - **BR-ACA-004.15**: **From points to a grade** *(decided 2026-12-30, Q1)*. `minimum + (maximum − minimum) × points ÷ total`, with the course's scale and one decimal (`scoreError` in `libs/shared`). On a 1.0–5.0 scale, 10 of 20 points is 3.0 and 14 of 20 is 3.8.
 - **BR-ACA-004.16**: **Sending to the gradebook.** Only a published group's scores are sent. The category must be the course's, and the period must accept grades (`assertPeriodWritable`; `409` as in ASM-002). The period proposed is the one that contains the closing date. One quiz fills one column at most, and a column comes from a quiz or from an assignment, never both.
 - **BR-ACA-004.17**: **Sending again** never overwrites in silence. It lists the cells that would change, including those edited in the gradebook, and the teacher confirms. If the column is already published, ASM-001 BR .8 applies: a reason, and a revision per cell.
@@ -114,7 +114,7 @@ The current tables are reshaped, not carried along:
 - **`QuizAttempt`** replaces `QuizSubmission`: quiz, schedule, student, `number Int`, `startedAt`, `deadlineAt`, `submittedAt?`, `autoSubmitted Boolean`, `score Decimal?`; `@@unique([quizId, studentId, number])`.
 - **`QuizAnswer`** replaces `QuizSubmissionQuestion`: attempt, question, chosen options, `text?`, `points Decimal?`, `gradedById?`, `gradedAt?`, `comment?`; `@@unique([attemptId, questionId])`.
 - **`QuizScoreRevision`**: answer, previous and new points, reason, author, time (BR .12).
-- **`QuizExtension`**: schedule, student, `closesAt?`, `extraMinutes?`, `newAttempt Boolean`, reason, author (FR .22).
+- **`QuizExtension`**: quiz, schedule, student, `number` (the attempt it is for), `closesAt?`, `extraMinutes`, reason, author (FR .22). `QuizAttempt.supersededAt?` is set when a later attempt starts.
 - **`Grade`**: `quizId String? @unique` (`onDelete: SetNull`), next to `assignmentId`.
 - **Quizzes that already exist** *(proposal, Q5)* stay as drafts with their questions, numbered in the order they have today. The old schedules and submissions, which no screen could create, are removed. Before the migration runs, the number of rows in each table in production is checked and reported.
 - **Scope:** through the quiz's organization and course on every query (BR .19).
@@ -133,7 +133,7 @@ The current tables are reshaped, not carried along:
 | `PUT /api/v1/quizzes/:id/questions/:questionId/key` | Correct the answer key | `MANAGE_QUIZZES` | .16 |
 | `POST /api/v1/quizzes/:id/schedules/:classGroupId/publish` | Publish results (quizzes with written answers) | `MANAGE_QUIZZES` | .17 |
 | `GET`, `PATCH`, `POST /api/v1/quizzes/:id/gradebook` | What would change; category and period; send | `MANAGE_QUIZZES` + `MANAGE_GRADES` | .18 .19 |
-| `POST /api/v1/quizzes/:id/extensions` | Another chance or more time | `MANAGE_QUIZZES` | .22 |
+| `POST /api/v1/quizzes/:id/extensions` · `DELETE /api/v1/quizzes/:id/extensions/:extensionId` | Another chance or more time; take it back before it is used | `MANAGE_QUIZZES` | .22 |
 | `GET /api/v1/me/quizzes` · `GET /api/v1/me/quizzes/:id` | The student's list; one quiz before, during and after | `VIEW_QUIZZES` | .8 .9 .17 |
 | `POST /api/v1/me/quizzes/:id/attempt` | Start, or continue | `VIEW_QUIZZES` | .9 .10 |
 | `PUT /api/v1/me/quiz-attempts/:id/answers/:questionId` | Save one answer | `VIEW_QUIZZES` | .10 |
@@ -187,5 +187,5 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 | [ACA-004-S05](../slices/ACA-004-S05-results.md) | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | Done (#295) |
 | [ACA-004-S06](../slices/ACA-004-S06-grade-answers.md) | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | Done (#299) |
 | [ACA-004-S07](../slices/ACA-004-S07-gradebook.md) | Scores to the gradebook, and sending again | .18 .19 | Done (#300) |
-| [ACA-004-S08](../slices/ACA-004-S08-homes-notifications.md) | Homes, *Pendientes*, course tab and notifications | .20 .21 | In review |
-| ACA-004-S09 | Another chance or more time for one student | .22 | Proposed |
+| [ACA-004-S08](../slices/ACA-004-S08-homes-notifications.md) | Homes, *Pendientes*, course tab and notifications | .20 .21 | Done (#301) |
+| [ACA-004-S09](../slices/ACA-004-S09-another-chance.md) | Another chance or more time for one student | .22 | In progress |

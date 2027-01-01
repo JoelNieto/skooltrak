@@ -94,6 +94,7 @@ When this ships, a teacher grades a whole column from the keyboard. They see eac
   - Changes to draft columns write no revision.
   - A column published while the teacher was typing counts as published: the save is refused for lack of a reason, the UI keeps the teacher's values, says the column was published, and the next save asks for the reason.
   - Revisions are never edited or deleted.
+  - A published score can't be deleted, by anyone: `409 Esta nota está publicada: no se puede eliminar. Cámbiala e indica el motivo` *(decided 2027-01-01)*. To leave it empty, change it with a reason.
 - **BR-ASM-001.9**: **Publishing** stamps `publishedAt` and the publisher, and is one-way from the gradebook. **Unpublishing is for admins only** *(decided 2026-11-19, Q6)*: a teacher setting `published: false` gets `403 Solo un administrador puede despublicar calificaciones`. Unpublishing clears `publishedAt`, writes no revisions and sends no notification.
 - **BR-ASM-001.10**: **Rows.**
   - A missing (`gradeId`, `studentId`) row is created on first save. The pair becomes unique, and duplicates are merged in the migration, keeping the most recently updated row.

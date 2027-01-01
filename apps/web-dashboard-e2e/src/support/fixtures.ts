@@ -477,6 +477,11 @@ export const data = {
     school: 'Colegio Libro Verde E2E',
     admin: { email: 'gradebook.admin.english.e2e@skooltrak.test', firstName: 'Ada', lastName: 'Registrar', role: 'ORG_ADMIN' },
     teacher: { email: 'gradebook.teacher.english.e2e@skooltrak.test', firstName: 'Terry', lastName: 'Marker', role: 'TEACHER' },
+    /** The teacher's home: classes at `data.schedule` every day, an assignment due today and a guardian's message. */
+    guardian: { email: 'gradebook.guardian.english.e2e@skooltrak.test', firstName: 'Gina', lastName: 'Verde', role: 'PARENT' },
+    room: 'Aula Verde',
+    assignment: { title: 'Bitácora Verde', key: 'BOTV-1' },
+    familyMessage: 'Buenas tardes, ¿puede revisar el herbario?',
     course: { name: 'Botánica Verde E2E', code: 'BOT-V' },
     group: '7°C Verde',
     periods: { closed: 'Trimestre Verde 1', open: 'Trimestre Verde 2' },

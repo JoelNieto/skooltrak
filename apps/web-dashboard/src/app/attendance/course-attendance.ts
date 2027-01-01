@@ -1,10 +1,12 @@
 import {
+  Alert,
   Badge,
   Button,
   Confirmation,
   Icon,
   Modal,
   StatusTone,
+  Toast,
   UiField,
   UiFilterChip,
   UiFilterMenu,
@@ -33,9 +35,15 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Prisma } from '@generated/prisma';
 import { forkJoin, map, of } from 'rxjs';
+import { attendanceStatusWord } from '@/shared';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
+import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
+import { refusalText } from '../gradebook/refusal-text';
 import AttendanceForm from './attendance-form';
 import { attendanceDateText } from './attendance-date';
+import { ATTENDANCE_TEXTS } from './i18n/attendance.texts';
+
 type StudentType = Prisma.StudentGetPayload<{ include: { classGroup: true } }>;
 
 type AttendanceRecordType = {
@@ -58,14 +66,6 @@ type AttendanceSessionType = {
   updatedAt: string;
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  PRESENT: 'Presente',
-  ABSENT: 'Ausente',
-  LATE: 'Tardanza',
-  SICK_LEAVE: 'Permiso médico',
-  EXCUSED: 'Excusado',
-};
-
 const STATUS_TONES: Record<string, StatusTone> = {
   PRESENT: 'success',
   ABSENT: 'danger',
@@ -77,6 +77,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
 @Component({
   selector: 'app-course-attendance',
   imports: [
+    Alert,
     Badge,
     Button,
     FormsModule,
@@ -103,40 +104,64 @@ const STATUS_TONES: Record<string, StatusTone> = {
     <div class="mb-4 flex justify-end">
       <button uiButton variant="primary" [disabled]="!groupsResource.hasValue()" (click)="openForm()">
         <ui-icon name="plus" />
-        Nueva asistencia
+        {{ t('form.newTitle') }}
       </button>
     </div>
 
+    @if (groupsResource.error()) {
+      <div uiAlert tone="danger" role="alert" class="mb-4">
+        <ui-icon name="circle-alert" />
+        <span class="flex-1">{{ t('list.groupsFailed') }}</span>
+        <button
+          uiButton
+          variant="ghost"
+          size="sm"
+          class="whitespace-nowrap"
+          type="button"
+          (click)="groupsResource.reload()"
+        >
+          {{ t('retry') }}
+        </button>
+      </div>
+    }
+
     <ui-table-panel>
-      <ui-table-toolbar label="Filtrar asistencias">
+      <ui-table-toolbar [label]="t('list.filter')">
         <ui-filter-menu [activeCount]="query.activeFilters()" (clear)="query.clearFilters()">
-          <ui-field label="Grupo">
+          <ui-field [label]="t('list.group')">
             <select uiSelect [(ngModel)]="query.filters.classGroupId">
-              <option value="">Todos los grupos</option>
-              @for (group of groupsResource.value(); track group.id) {
+              <option value="">{{ t('list.allGroups') }}</option>
+              @for (group of groups(); track group.id) {
                 <option [value]="group.id">{{ group.name }}</option>
               }
             </select>
           </ui-field>
         </ui-filter-menu>
-        <ui-table-count [total]="total()" one="sesión" other="sesiones" />
+        <ui-table-count [total]="total()" [one]="t('list.oneSession')" [other]="t('list.manySessions')" />
         @if (query.activeFilters()) {
           <ng-container uiToolbarChips>
-            <ui-filter-chip [label]="'Grupo: ' + selectedGroupName()" (remove)="query.filters.classGroupId.set('')" />
-            <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">Limpiar filtros</button>
+            <ui-filter-chip
+              [label]="t('list.groupChip', { name: selectedGroupName() })"
+              (remove)="query.filters.classGroupId.set('')"
+            />
+            <button uiButton variant="ghost" size="sm" type="button" (click)="query.clear()">
+              {{ t('list.clearFilters') }}
+            </button>
           </ng-container>
         }
       </ui-table-toolbar>
       <table uiTable [(sort)]="query.sort" [attr.aria-busy]="sessionsResource.isLoading()">
         <thead>
           <tr>
-            <th uiSortHeader="date">Fecha</th>
-            <th uiSortHeader="classGroup">Grupo</th>
-            <th uiNum>Presentes</th>
-            <th uiNum>Ausentes</th>
-            <th uiNum>Tardanzas</th>
-            <th uiNum>Otros</th>
-            <th class="w-12"><span class="sr-only">Acciones</span></th>
+            <th uiSortHeader="date">{{ t('list.date') }}</th>
+            <th uiSortHeader="classGroup">{{ t('list.group') }}</th>
+            <th uiNum>{{ t('list.present') }}</th>
+            <th uiNum>{{ t('list.absent') }}</th>
+            <th uiNum>{{ t('list.late') }}</th>
+            <th uiNum>{{ t('list.other') }}</th>
+            <th class="w-12">
+              <span class="sr-only">{{ t('list.actions') }}</span>
+            </th>
           </tr>
         </thead>
         @switch (sessionsList.phase()) {
@@ -169,8 +194,8 @@ const STATUS_TONES: Record<string, StatusTone> = {
                   <td uiNum>{{ stats.other }}</td>
                   <td class="text-right">
                     <ui-row-actions
-                      [actions]="rowActions"
-                      [label]="'Acciones para ' + session.classGroup.name"
+                      [actions]="rowActions()"
+                      [label]="t('list.actionsFor', { name: session.classGroup.name })"
                       (action)="onRowAction($event, session)"
                     />
                   </td>
@@ -183,8 +208,8 @@ const STATUS_TONES: Record<string, StatusTone> = {
                     uiTableEmpty
                     [columns]="7"
                     icon="clipboard-list"
-                    title="Aún no hay asistencias"
-                    description="Las sesiones de asistencia que registres aparecerán aquí."
+                    [title]="t('list.emptyTitle')"
+                    [description]="t('list.emptyText')"
                   ></tr>
                 }
               }
@@ -199,7 +224,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
     @if (selectedSession()) {
       <dialog class="modal modal-open">
         <div class="modal-box max-w-3xl">
-          <h3 class="font-bold text-lg mb-4">Asistencia - {{ fullDate(selectedSession()!.date) }}</h3>
+          <h3 class="font-bold text-lg mb-4">{{ t('detail.title', { date: fullDate(selectedSession()!.date) }) }}</h3>
           <div uiBadge class="mb-4">
             {{ selectedSession()!.classGroup.name }}
           </div>
@@ -207,9 +232,9 @@ const STATUS_TONES: Record<string, StatusTone> = {
             <table uiTable density="compact">
               <thead>
                 <tr>
-                  <th>Estudiante</th>
-                  <th>Estado</th>
-                  <th>Comentario</th>
+                  <th>{{ t('detail.student') }}</th>
+                  <th>{{ t('detail.status') }}</th>
+                  <th>{{ t('detail.comment') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -233,11 +258,11 @@ const STATUS_TONES: Record<string, StatusTone> = {
             </table>
           </div>
           <div class="modal-action">
-            <button uiButton (click)="selectedSession.set(null)">Cerrar</button>
+            <button uiButton (click)="selectedSession.set(null)">{{ t('detail.close') }}</button>
           </div>
         </div>
         <form method="dialog" class="modal-backdrop">
-          <button (click)="selectedSession.set(null)">close</button>
+          <button (click)="selectedSession.set(null)">{{ t('detail.close') }}</button>
         </form>
       </dialog>
     }
@@ -250,6 +275,9 @@ export default class CourseAttendance {
   #http = inject(HttpClient);
   #modal = inject(Modal);
   #confirmation = inject(Confirmation);
+  #toast = inject(Toast);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.area(ATTENDANCE_TEXTS);
   /** Newest first. */
   protected readonly query = tableQuery({
     sort: { active: 'date', direction: 'desc' },
@@ -277,11 +305,13 @@ export default class CourseAttendance {
       }).pipe(map(({ total, data }) => ({ data: data ?? [], total: total ?? 0 })));
     },
   });
+  /** The course's groups, or none while loading or failed (reading `value()` in an error state throws). */
+  protected readonly groups = computed(() => loaded(this.groupsResource) ?? []);
   /** sessions with smooth loading: previous rows stay while the next page / sort / filter loads. */
   protected readonly sessionsList = listState(this.sessionsResource);
   protected readonly total = computed(() => this.sessionsList.rows()?.total ?? 0);
   protected readonly selectedGroupName = computed(
-    () => this.groupsResource.value()?.find((g) => g.id === this.query.filters.classGroupId())?.name ?? '',
+    () => this.groups().find((g) => g.id === this.query.filters.classGroupId())?.name ?? '',
   );
 
   protected readonly fullDate = (iso: string) => attendanceDateText(iso, this.formats.current());
@@ -297,7 +327,7 @@ export default class CourseAttendance {
   }
 
   getStatusLabel(status: string): string {
-    return STATUS_LABELS[status] || status;
+    return attendanceStatusWord(status, this.i18n.language());
   }
 
   statusTone(status: string): StatusTone {
@@ -312,7 +342,7 @@ export default class CourseAttendance {
     if (!this.groupsResource.hasValue()) return;
     this.#modal
       .open(AttendanceForm, {
-        title: session ? 'Editar asistencia' : 'Nueva asistencia',
+        title: () => this.t(session ? 'form.editTitle' : 'form.newTitle'),
         size: 'large',
         data: {
           courseId: this.courseId(),
@@ -338,8 +368,8 @@ export default class CourseAttendance {
   deleteSession(session: AttendanceSessionType) {
     this.#confirmation
       .confirm({
-        title: 'Eliminar sesión de asistencia',
-        message: '¿Está seguro de eliminar esta sesión de asistencia?',
+        title: this.t('list.deleteTitle'),
+        message: this.t('list.deleteConfirm'),
       })
       .subscribe((confirmed) => {
         if (confirmed) {
@@ -347,17 +377,18 @@ export default class CourseAttendance {
             next: () => {
               this.sessionsResource.reload();
             },
+            error: (error) => this.#toast.showError(refusalText(error, this.t('list.deleteFailed'))),
           });
         }
       });
   }
 
   /** The actions in each row's menu (ui-row-actions). */
-  protected readonly rowActions: UiRowAction[] = [
-    { id: 'view', label: 'Ver detalles', icon: 'eye' },
-    { id: 'edit', label: 'Editar', icon: 'pencil' },
-    { id: 'delete', label: 'Eliminar', icon: 'trash-2', tone: 'danger' },
-  ];
+  protected readonly rowActions = computed<UiRowAction[]>(() => [
+    { id: 'view', label: this.t('list.view'), icon: 'eye' },
+    { id: 'edit', label: this.t('list.edit'), icon: 'pencil' },
+    { id: 'delete', label: this.t('list.delete'), icon: 'trash-2', tone: 'danger' },
+  ]);
 
   protected onRowAction(action: string, session: AttendanceSessionType): void {
     switch (action) {

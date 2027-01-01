@@ -662,10 +662,10 @@ export class TeacherHomeService {
 
   /** BR-HOM-001.7 / .10: caller's org, a school of that org, and a teacher record in it. */
   private async context(user: AuthUserContext | undefined, schoolId: string | undefined): Promise<TeacherContext> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const organizationId = user.organizationId;
     if (!organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
-    if (!schoolId) throw new BadRequestException('schoolId is required');
+    if (!schoolId) throw new BadRequestException(apiError('grades.schoolRequired'));
 
     const [school, teacher] = await Promise.all([
       this.prisma.school.findFirst({
@@ -677,8 +677,8 @@ export class TeacherHomeService {
         select: { id: true, firstName: true },
       }),
     ]);
-    if (!school) throw new ForbiddenException('School not in your organization');
-    if (!teacher) throw new ForbiddenException('No teacher profile in this organization');
+    if (!school) throw new ForbiddenException(apiError('access.schoolDenied'));
+    if (!teacher) throw new ForbiddenException(apiError('attendance.noTeacherProfile'));
 
     return {
       organizationId,

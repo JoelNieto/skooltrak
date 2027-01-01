@@ -296,7 +296,7 @@ describe('TeacherHomeService (HOM-001-S01)', () => {
       const { service } = build({ teacher: null });
 
       await expect(service.today(user, SCHOOL)).rejects.toThrow(
-        new ForbiddenException('No teacher profile in this organization'),
+        new ForbiddenException('No tienes un perfil de docente en esta organización'),
       );
     });
 

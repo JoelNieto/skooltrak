@@ -37,6 +37,8 @@ const directTexts = () => import('./communication/i18n/direct.texts').then((m) =
 const inboxTexts = () => import('./communication/i18n/inbox.texts').then((m) => m.INBOX_TEXTS);
 const noticesTexts = () => import('./communication/i18n/notices.texts').then((m) => m.NOTICES_TEXTS);
 const gradebookTexts = () => import('./gradebook/i18n/gradebook.texts').then((m) => m.GRADEBOOK_TEXTS);
+const attendanceTexts = () => import('./attendance/i18n/attendance.texts').then((m) => m.ATTENDANCE_TEXTS);
+const teacherHomeTexts = () => import('./teacher-home/i18n/teacher-home.texts').then((m) => m.TEACHER_HOME_TEXTS);
 const financeTexts = () => import('./finance/i18n/finance.texts').then((m) => m.FINANCE_TEXTS);
 
 export const DASHBOARD_ROUTES: Route[] = [
@@ -230,6 +232,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'home',
         canMatch: [teacherGuard],
         loadComponent: () => import('./teacher-home'),
+        data: translatedTitle('nav.home'),
+        ...withTexts(teacherHomeTexts, attendanceTexts),
       },
       {
         path: 'home',
@@ -264,8 +268,9 @@ export const DASHBOARD_ROUTES: Route[] = [
         canActivate: [permissionGuard('VIEW_COURSES')],
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./courses/course'),
-        // Its Canales tab embeds a channel, its Quizzes tab lists quizzes and its grades tab is the gradebook.
-        ...withTexts(channelsTexts, quizzesTexts, gradebookTexts),
+        // Its Canales tab embeds a channel, its Quizzes tab lists quizzes, its grades tab is the gradebook and
+        // it has an attendance tab.
+        ...withTexts(channelsTexts, quizzesTexts, gradebookTexts, attendanceTexts),
       },
       {
         path: 'financial-module',

@@ -16,6 +16,10 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { applyEach, form, FormField, required } from '@angular/forms/signals';
 import { Prisma } from '@generated/prisma';
 import { map, of, tap } from 'rxjs';
+import { ATTENDANCE_STATUSES, AttendanceStatusCode, attendanceStatusWord } from '@/shared';
+import { I18n } from '../core/i18n/i18n';
+import { refusalText } from '../gradebook/refusal-text';
+import { ATTENDANCE_TEXTS } from './i18n/attendance.texts';
 
 type StudentType = Prisma.StudentGetPayload<{ include: { classGroup: true } }>;
 
@@ -41,37 +45,13 @@ type ClassGroupType = {
 };
 
 /** `color` tints the icon; `selected` fills the row's picker button once that status is chosen. */
-const STATUS_OPTIONS: { value: string; label: string; icon: UiIconName; color: string; selected: string }[] = [
-  {
-    value: 'PRESENT',
-    label: 'Presente',
-    icon: 'circle-check',
-    color: 'text-success',
-    selected: 'bg-success text-success-content',
-  },
-  { value: 'ABSENT', label: 'Ausente', icon: 'circle-x', color: 'text-error', selected: 'bg-error text-error-content' },
-  {
-    value: 'LATE',
-    label: 'Tardanza',
-    icon: 'clock',
-    color: 'text-warning',
-    selected: 'bg-warning text-warning-content',
-  },
-  {
-    value: 'SICK_LEAVE',
-    label: 'Permiso médico',
-    icon: 'heart-pulse',
-    color: 'text-info',
-    selected: 'bg-info text-info-content',
-  },
-  {
-    value: 'EXCUSED',
-    label: 'Excusado',
-    icon: 'calendar-x',
-    color: 'text-ink-muted',
-    selected: 'bg-neutral text-neutral-content',
-  },
-];
+const STATUS_LOOKS: Record<AttendanceStatusCode, { icon: UiIconName; color: string; selected: string }> = {
+  PRESENT: { icon: 'circle-check', color: 'text-success', selected: 'bg-success text-success-content' },
+  ABSENT: { icon: 'circle-x', color: 'text-error', selected: 'bg-error text-error-content' },
+  LATE: { icon: 'clock', color: 'text-warning', selected: 'bg-warning text-warning-content' },
+  SICK_LEAVE: { icon: 'heart-pulse', color: 'text-info', selected: 'bg-info text-info-content' },
+  EXCUSED: { icon: 'calendar-x', color: 'text-ink-muted', selected: 'bg-neutral text-neutral-content' },
+};
 
 @Component({
   selector: 'app-attendance-form',
@@ -79,12 +59,12 @@ const STATUS_OPTIONS: { value: string; label: string; icon: UiIconName; color: s
   template: `
     <form (submit)="onSubmit($event)" class="flex flex-col gap-4">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <ui-field label="Fecha">
+        <ui-field [label]="t('form.date')">
           <input uiInput type="date" [formField]="form.date" />
         </ui-field>
-        <ui-field label="Grupo">
+        <ui-field [label]="t('form.group')">
           <select uiSelect id="classGroupId" [formField]="form.classGroupId">
-            <option value="" disabled>Seleccionar grupo...</option>
+            <option value="" disabled>{{ t('form.chooseGroup') }}</option>
             @for (group of data()?.groups || []; track group.id) {
               <option [value]="group.id">{{ group.name }}</option>
             }
@@ -94,8 +74,8 @@ const STATUS_OPTIONS: { value: string; label: string; icon: UiIconName; color: s
 
       <!-- Bulk Actions -->
       <div class="flex gap-2 flex-wrap">
-        <span class="text-sm font-medium self-center">Marcar todos:</span>
-        @for (status of statusOptions; track status.value) {
+        <span class="text-sm font-medium self-center">{{ t('form.markAll') }}</span>
+        @for (status of statusOptions(); track status.value) {
           <button uiButton size="sm" type="button" (click)="markAll(status.value)">
             <ui-icon [name]="status.icon" class="text-sm" [class]="status.color" />
             {{ status.label }}
@@ -112,9 +92,9 @@ const STATUS_OPTIONS: { value: string; label: string; icon: UiIconName; color: s
           <table uiTable density="compact" stickyHeader>
             <thead>
               <tr>
-                <th class="w-1/3">Estudiante</th>
-                <th>Estado</th>
-                <th>Comentario</th>
+                <th class="w-1/3">{{ t('form.student') }}</th>
+                <th>{{ t('form.status') }}</th>
+                <th>{{ t('form.comment') }}</th>
               </tr>
             </thead>
             <tbody formArrayName="records">
@@ -133,8 +113,12 @@ const STATUS_OPTIONS: { value: string; label: string; icon: UiIconName; color: s
                     </div>
                   </td>
                   <td>
-                    <div class="flex gap-1" role="group" [attr.aria-label]="'Estado de ' + getStudentName(i)">
-                      @for (status of statusOptions; track status.value) {
+                    <div
+                      class="flex gap-1"
+                      role="group"
+                      [attr.aria-label]="t('form.statusOf', { name: getStudentName(i) })"
+                    >
+                      @for (status of statusOptions(); track status.value) {
                         <button
                           type="button"
                           class="inline-flex size-7 items-center justify-center rounded-full transition-colors"
@@ -160,7 +144,7 @@ const STATUS_OPTIONS: { value: string; label: string; icon: UiIconName; color: s
                       type="text"
                       class="max-w-xs"
                       [formField]="record.comment"
-                      placeholder="Comentario opcional..."
+                      [placeholder]="t('form.commentPlaceholder')"
                     />
                   </td>
                 </tr>
@@ -170,17 +154,34 @@ const STATUS_OPTIONS: { value: string; label: string; icon: UiIconName; color: s
         </div>
       }
 
+      @if (studentsResource.error()) {
+        <div uiAlert tone="danger" role="alert">
+          <ui-icon name="circle-alert" />
+          <span class="flex-1">{{ t('form.studentsFailed') }}</span>
+          <button
+            uiButton
+            variant="ghost"
+            size="sm"
+            class="whitespace-nowrap"
+            type="button"
+            (click)="studentsResource.reload()"
+          >
+            {{ t('retry') }}
+          </button>
+        </div>
+      }
+
       @if (studentsResource.hasValue() && studentsResource.value()!.length === 0) {
         <div uiAlert tone="warning">
           <ui-icon name="triangle-alert" />
-          No hay estudiantes en este grupo para el curso seleccionado
+          {{ t('form.noStudents') }}
         </div>
       }
 
       <div uiModalFooter class="flex justify-end gap-2">
-        <button uiButton type="button" (click)="closeModal.emit()">Cancelar</button>
+        <button uiButton type="button" (click)="closeModal.emit(false)">{{ t('form.cancel') }}</button>
         <button uiButton [loading]="isSubmitting()" variant="primary" type="submit" [disabled]="isSubmitting()">
-          {{ isEditing() ? 'Actualizar' : 'Guardar' }}
+          {{ t(isEditing() ? 'form.update' : 'form.save') }}
         </button>
       </div>
     </form>
@@ -196,12 +197,21 @@ export default class AttendanceForm {
     /** Preselects the date of a new session, `YYYY-MM-DD`. */
     date?: string;
   }>();
-  public closeModal = output<void>();
+  /** `true` once the session was created or corrected. */
+  public closeModal = output<boolean>();
 
   #http = inject(HttpClient);
   #toast = inject(Toast);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.area(ATTENDANCE_TEXTS);
 
-  public statusOptions = STATUS_OPTIONS;
+  public readonly statusOptions = computed(() =>
+    ATTENDANCE_STATUSES.map((value) => ({
+      value,
+      label: attendanceStatusWord(value, this.i18n.language()),
+      ...STATUS_LOOKS[value],
+    })),
+  );
   public isSubmitting = signal(false);
   public isEditing = computed(() => !!this.data()?.session);
   public selectedGroupId = signal<string>('');
@@ -217,10 +227,10 @@ export default class AttendanceForm {
   });
 
   public form = form(this.formModel, (schemaPath) => {
-    required(schemaPath.date, { message: 'Fecha requerida' });
-    required(schemaPath.classGroupId, { message: 'Grupo requerido' });
+    required(schemaPath.date, { message: () => this.t('form.dateRequired') });
+    required(schemaPath.classGroupId, { message: () => this.t('form.groupRequired') });
     applyEach(schemaPath.records, (recordPath) => {
-      required(recordPath.status, { message: 'Status requerido' });
+      required(recordPath.status, { message: () => this.t('form.statusRequired') });
     });
   });
 
@@ -239,6 +249,8 @@ export default class AttendanceForm {
         return of(session.records.map((r) => r.student));
       }
 
+      // Nothing of the group chosen before stays, should this one's list fail to load.
+      this.form.records().value.set([]);
       if (!courseId || !classGroupId) return of([]);
 
       return this.#http
@@ -324,13 +336,15 @@ export default class AttendanceForm {
 
   onSubmit(event: Event) {
     event.preventDefault();
+    // A second click arrives before the button is disabled.
+    if (this.isSubmitting()) return;
     if (this.form().invalid()) {
-      this.#toast.showError('Por favor complete todos los campos requeridos');
+      this.#toast.showError(this.t('form.incomplete'));
       return;
     }
 
     if (this.formModel().records.length === 0) {
-      this.#toast.showError('No hay estudiantes para registrar asistencia');
+      this.#toast.showError(this.t('form.nobody'));
       return;
     }
 
@@ -359,13 +373,11 @@ export default class AttendanceForm {
       })
       .subscribe({
         next: () => {
-          this.#toast.showSuccess('Asistencia registrada correctamente');
-          this.isSubmitting.set(false);
-          this.closeModal.emit();
+          this.#toast.showSuccess(this.t('form.created'));
+          this.closeModal.emit(true);
         },
         error: (err) => {
-          console.error('Error creating attendance:', err);
-          this.#toast.showError(err.message || 'Error al registrar la asistencia');
+          this.#toast.showError(refusalText(err, this.t('form.createFailed')));
           this.isSubmitting.set(false);
         },
       });
@@ -384,13 +396,11 @@ export default class AttendanceForm {
       })
       .subscribe({
         next: () => {
-          this.#toast.showSuccess('Asistencia actualizada correctamente');
-          this.isSubmitting.set(false);
-          this.closeModal.emit();
+          this.#toast.showSuccess(this.t('form.updated'));
+          this.closeModal.emit(true);
         },
         error: (err) => {
-          console.error('Error updating attendance:', err);
-          this.#toast.showError(err.message || 'Error al actualizar la asistencia');
+          this.#toast.showError(refusalText(err, this.t('form.updateFailed')));
           this.isSubmitting.set(false);
         },
       });

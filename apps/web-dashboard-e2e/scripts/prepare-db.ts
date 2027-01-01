@@ -2004,9 +2004,10 @@ async function seedEnglishGradebook(
     return user.id;
   };
   await account(fx.admin);
+  const teacherUserId = await account(fx.teacher);
   const teacher = await prisma.teacher.create({
     data: {
-      userId: await account(fx.teacher),
+      userId: teacherUserId,
       organizationId,
       firstName: fx.teacher.firstName,
       middleName: '',
@@ -2109,6 +2110,52 @@ async function seedEnglishGradebook(
   await column(fx.columns.published, tests.id, open.id, true, fx.students.map((s) => s.scores[0]));
   await column(fx.columns.draft, homework.id, open.id, false, fx.students.map((s) => s.scores[1]));
   await column(fx.columns.old, tests.id, closed.id, true, [4, 3, 2, 5]);
+
+  // LOC-001-S15, the teacher's home and attendance.
+  const weekdays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const;
+  await prisma.classGroupWeeklySchedule.createMany({
+    data: weekdays.flatMap((weekday) =>
+      [data.schedule.early, data.schedule.late].map((times) => ({
+        weekday,
+        classGroupId: group.id,
+        courseId: course.id,
+        location: fx.room,
+        ...times,
+      })),
+    ),
+  });
+  await prisma.assignment.create({
+    data: {
+      key: fx.assignment.key,
+      keyNumber: 1,
+      title: fx.assignment.title,
+      details: 'Anoten lo que observen.',
+      type: 'HOMEWORK',
+      date: new Date(now),
+      requireSubmission: true,
+      schoolId,
+      courseId: course.id,
+      teacherId: teacher.id,
+      dates: { create: { classGroupId: group.id, date: new Date(now) } },
+    },
+  });
+  await prisma.assignmentKeySequence.create({ data: { schoolId, prefix: 'BOTV', last: 1 } });
+  const parentUserId = await account(fx.guardian);
+  await prisma.directConversation.create({
+    data: {
+      organizationId,
+      staffUserId: teacherUserId,
+      parentUserId,
+      studentId: students[0].id,
+      lastMessageAt: new Date(now - 3_600_000),
+      messages: {
+        create: [
+          { senderId: teacherUserId, body: 'Buenos días.', createdAt: new Date(now - 2 * day) },
+          { senderId: parentUserId, body: fx.familyMessage, createdAt: new Date(now - 3_600_000) },
+        ],
+      },
+    },
+  });
 }
 
 async function main() {

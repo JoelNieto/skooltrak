@@ -3,12 +3,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { UI_LANGUAGE } from '#/ui';
-import { FormatLanguage } from '@/shared';
 import Auth from './auth/auth';
 import { CommandPalette } from './core/command-palette';
+import { I18n, provideI18n } from './core/i18n/i18n';
 import Store from './core/store';
 import TeacherHome, { TeacherSlot, TeacherToday } from './teacher-home';
+import { speakEnglish } from './testing/language';
 
 const slot = (id: string, startTime: string, endTime: string, over: Partial<TeacherSlot> = {}): TeacherSlot => ({
   id,
@@ -69,10 +69,8 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
   let fixture: ComponentFixture<TeacherHome>;
   let http: HttpTestingController;
   const show = vi.fn();
-  const language = signal<FormatLanguage>('es');
 
   beforeEach(async () => {
-    language.set('es');
     await TestBed.configureTestingModule({
       imports: [TeacherHome],
       providers: [
@@ -81,7 +79,7 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
         provideHttpClientTesting(),
         { provide: Auth, useValue: { user: signal(null), role: () => 'TEACHER', hasPermission: () => true } },
         { provide: Store, useValue: { currentSchoolId: signal('s1') } },
-        { provide: UI_LANGUAGE, useValue: language },
+        provideI18n(),
         { provide: CommandPalette, useValue: { available: computed(() => true), shortcutLabel: '⌘K', show } },
       ],
     }).compileComponents();
@@ -90,8 +88,10 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
     fixture.detectChanges();
   });
 
+  afterEach(() => (document.documentElement.lang = 'es'));
+
   const el = () => fixture.nativeElement as HTMLElement;
-  const card = () => el().querySelector('section[aria-label="Tu día"]') as HTMLElement;
+  const card = () => el().querySelector('section[aria-label="Tu día"], section[aria-label="Your day"]') as HTMLElement;
   const text = (root: HTMLElement = card()) => root.textContent?.replace(/\s+/g, ' ') ?? '';
 
   /** Each list row as its non-empty cells. */
@@ -116,12 +116,12 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
     await load(today('10:50'));
     expect(text()).toContain('de 10:25 a. m. a 11:10 a. m.');
 
-    language.set('en');
+    await speakEnglish();
     await settle();
-    expect(text()).toContain('de 10:25 AM a 11:10 AM');
+    expect(text()).toContain('Block 5, 10:25 AM to 11:10 AM');
     expect(text(el())).toContain('December 7');
 
-    language.set('es');
+    TestBed.inject(I18n).activate('es');
     await settle();
     expect(text()).toContain('de 10:25 a. m. a 11:10 a. m.');
     expect(text(el())).toContain('7 de diciembre');

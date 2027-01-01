@@ -1,4 +1,5 @@
 import { ACCESS_ERRORS } from './access';
+import { ATTENDANCE_ERRORS } from './attendance';
 import { AUTH_ERRORS } from './auth';
 import { COMMON_ERRORS } from './common';
 import { COMMUNICATION_ERRORS } from './communication';
@@ -18,6 +19,7 @@ import { WORK_ERRORS } from './work';
  */
 export const ERROR_CATALOG = {
   access: ACCESS_ERRORS,
+  attendance: ATTENDANCE_ERRORS,
   auth: AUTH_ERRORS,
   common: COMMON_ERRORS,
   communication: COMMUNICATION_ERRORS,

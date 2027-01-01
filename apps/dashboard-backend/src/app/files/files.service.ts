@@ -490,14 +490,14 @@ export class FilesService {
   private async assertIssuedKey(key: unknown, userId: string, organizationId: string) {
     const courseId = typeof key === 'string' ? key.split('/')[1] : undefined;
     if (!courseId || !isIssuedKey(`courses/${courseId}/${userId}/`, TIMESTAMPED_NAME, key)) {
-      throw new BadRequestException("The file isn't valid. Upload it again.");
+      throw new BadRequestException(apiError('common.fileKeyInvalid'));
     }
     const course = await this.prisma.course.findFirst({
       where: { id: courseId, organizationId },
       select: { id: true },
     });
     if (!course) {
-      throw new ForbiddenException('Course not found in organization.');
+      throw new ForbiddenException(apiError('courses.notInOrganization'));
     }
   }
 

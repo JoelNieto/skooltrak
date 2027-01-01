@@ -6,8 +6,8 @@ import { close, grade, handIn, headersOf, makeQuiz, makeSchool, removeSchools, S
  * ACA-004-S08 — quizzes on the homes, in the course and in the notifications.
  * docs/product/slices/ACA-004-S08-homes-notifications.md
  *
- * Each test makes a school of its own (see `quiz-school.ts`) and removes it. The teacher's home and the course
- * page are in Spanish in both languages until their LOC-001 slice.
+ * Each test makes a school of its own (see `quiz-school.ts`) and removes it. The course page is in Spanish in both
+ * languages until its LOC-001 slice.
  */
 const TEXTS = {
   es: {
@@ -25,6 +25,12 @@ const TEXTS = {
     newQuiz: 'Nuevo quiz',
     courseColumn: 'Curso',
     search: 'Buscar por título',
+    pending: 'Pendientes',
+    gradeAnswers: /Calificar 2 respuestas/,
+    toGrade: '2 por calificar',
+    scheduleOne: 'Programar 1 quiz',
+    unscheduled: /Programar 1 quiz Sin horario/,
+    scheduleTwo: /Programar 2 quizzes/,
   },
   en: {
     schedule: 'Schedule',
@@ -41,6 +47,12 @@ const TEXTS = {
     newQuiz: 'New quiz',
     courseColumn: 'Course',
     search: 'Search by title',
+    pending: 'To do',
+    gradeAnswers: /Grade 2 answers/,
+    toGrade: '2 to grade',
+    scheduleOne: 'Schedule 1 quiz',
+    unscheduled: /Schedule 1 quiz Not scheduled/,
+    scheduleTwo: /Schedule 2 quizzes/,
   },
 } as const;
 
@@ -50,8 +62,6 @@ const DAY = 24 * 60 * 60_000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY - 5 * 60 * 60_000).toISOString().slice(0, 16);
 
 const FAR = '2099-01-12T09:00';
-
-const pending = (page: Page) => page.getByRole('region', { name: 'Pendientes' });
 
 const groupOf = async (request: APIRequestContext, school: School, quizId: string) => {
   const headers = await headersOf(request, school.teacher);
@@ -189,11 +199,11 @@ for (const language of ['es', 'en'] as const) {
 
         await signIn(page, request, made.teacher);
         await page.goto('/home');
-        const list = pending(page);
-        const toGrade = list.getByRole('link', { name: /Calificar 2 respuestas/ });
-        const toSchedule = list.getByRole('link', { name: /Programar 1 quiz Sin horario/ });
-        await expect(toGrade).toContainText('2 por calificar');
-        await expect(list.getByRole('link').last()).toContainText('Programar 1 quiz');
+        const list = page.getByRole('region', { name: t.pending });
+        const toGrade = list.getByRole('link', { name: t.gradeAnswers });
+        const toSchedule = list.getByRole('link', { name: t.unscheduled });
+        await expect(toGrade).toContainText(t.toGrade);
+        await expect(list.getByRole('link').last()).toContainText(t.scheduleOne);
         if (phone) {
           await fits(page);
           await tappable(toGrade);
@@ -208,7 +218,7 @@ for (const language of ['es', 'en'] as const) {
         // With two without a schedule, the list of drafts.
         await makeQuiz(request, made, `Otro ${language} ${width}`, null);
         await page.goto('/home');
-        await list.getByRole('link', { name: /Programar 2 quizzes/ }).click();
+        await list.getByRole('link', { name: t.scheduleTwo }).click();
         await expect(page).toHaveURL(/\/quizzes\?state=DRAFT$/);
         await expect(page.getByTestId('quiz-row')).toHaveCount(2);
       });

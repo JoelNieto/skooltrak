@@ -119,7 +119,7 @@ export class GradesController {
     const existing = await this.access.gradeRef(id);
     await this.access.assertCanWriteCourse(req.user, existing.courseId);
     await this.access.assertPeriodWritable(req.user, existing.periodId, existing.courseId);
-    return this.gradesService.remove(existing.id);
+    return this.gradesService.remove(existing.id, req.user);
   }
 
   /** A grade trimmed to what the caller may see; drafts are refused to non-staff. */

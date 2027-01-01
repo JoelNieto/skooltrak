@@ -2,11 +2,13 @@ import { PrismaClient } from '@generated/prisma';
 import { Logger } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
+import { GradeBucketsService } from '../grade-buckets/grade-buckets.service';
 import { GradebookService } from '../gradebook/gradebook.service';
 import { admin } from '../quizzes/quiz-store.fake';
 import { QuizGradebookService } from '../quizzes/quiz-gradebook.service';
 import { StudentGradesService } from '../student-grades/student-grades.service';
 import { GradeAccessService } from './grade-access.service';
+import { GradesService } from './grades.service';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
@@ -38,6 +40,8 @@ describeDb('saves, publishing and closing at once against Postgres @BR-ASM-001.7
   let gradebook: GradebookService;
   let single: StudentGradesService;
   let quizzes: QuizGradebookService;
+  let grades: GradesService;
+  let buckets: GradeBucketsService;
   const notified: string[] = [];
   let schoolId: string;
   let courseId: string;
@@ -57,6 +61,8 @@ describeDb('saves, publishing and closing at once against Postgres @BR-ASM-001.7
     } as never);
     single = new StudentGradesService(prisma as never);
     quizzes = new QuizGradebookService(prisma as never, access, clock);
+    grades = new GradesService(prisma as never);
+    buckets = new GradeBucketsService(prisma as never);
 
     await prisma.organization.create({ data: { id: org, name: tag, description: '' } });
     const school = await prisma.school.create({
@@ -326,6 +332,78 @@ describeDb('saves, publishing and closing at once against Postgres @BR-ASM-001.7
     expect([deleted.error, published.error]).toEqual([undefined, undefined]);
     expect(await cellOf(id, ids[0])).toBeNull();
     expect((await prisma.grade.findUniqueOrThrow({ where: { id } })).published).toBe(true);
+  });
+
+  const NOT_DELETABLE =
+    'Esta calificación está publicada: no se puede eliminar. Pide a un administrador que la despublique primero';
+  const removeColumn = (id: string) => (): Promise<unknown> => grades.remove(id, staff);
+  const columnExists = async (id: string) => (await prisma.grade.count({ where: { id } })) === 1;
+
+  it('refuses to delete a column published first, and keeps its scores and history @BR-ASM-001.9', async () => {
+    const { id } = await column();
+    const [published, refused] = await queued(COLUMN_ROW, id, publish(id), removeColumn(id));
+    expect(published.error).toBeUndefined();
+    expect(refused.error?.message).toBe(NOT_DELETABLE);
+    await (await write('score update', id, ids[0], 4, why))();
+    await expect(removeColumn(id)()).rejects.toThrow(NOT_DELETABLE);
+    expect(await history(id, ids[0])).toEqual({ score: 4, revisions: [[3, 4]] });
+
+    // An admin unpublishes it first.
+    await grades.update(id, { id, published: false }, staff.userId);
+    await removeColumn(id)();
+    expect(await columnExists(id)).toBe(false);
+  });
+
+  it('deletes a draft column when the delete comes first, and publishing then refuses it', async () => {
+    const { id } = await column();
+    const [deleted, published] = await queued(COLUMN_ROW, id, removeColumn(id), publish(id));
+    expect(deleted.error).toBeUndefined();
+    expect(published.error?.message).toBe('La calificación no pertenece a este curso y periodo');
+    expect(await columnExists(id)).toBe(false);
+    expect(notified).toEqual([]);
+  });
+
+  it.each(WRITERS)('deletes a column after the %s save that came first, and refuses one that comes after', async (writer) => {
+    const { id } = await column();
+    const row = (await cellOf(id, ids[0]))?.id as string;
+    const [saved, deleted] = await queued(CELL_ROW, row, await write(writer, id, ids[0], 4), removeColumn(id));
+    expect([saved.error, deleted.error]).toEqual([undefined, undefined]);
+    expect(await columnExists(id)).toBe(false);
+
+    const other = (await column()).id;
+    const save = await write(writer, other, ids[0], 4);
+    const [gone, late] = await queued(COLUMN_ROW, other, removeColumn(other), save);
+    expect(gone.error).toBeUndefined();
+    expect(late.error).toBeDefined();
+    expect(await columnExists(other)).toBe(false);
+  });
+
+  /** A category of the test's own, with one draft column. */
+  const category = async () => {
+    const bucket = await prisma.gradeBucket.create({ data: { courseId, name: 'Tareas', weight: 10 } });
+    const { id } = await column();
+    await prisma.grade.update({ where: { id }, data: { bucketId: bucket.id } });
+    return { bucket: bucket.id, id };
+  };
+  const removeCategory = (id: string) => (): Promise<unknown> => buckets.remove(id);
+
+  it('keeps a category whose column is published first @BR-ASM-001.9', async () => {
+    const { bucket, id } = await category();
+    const [published, refused] = await queued(COLUMN_ROW, id, publish(id), removeCategory(bucket));
+    expect(published.error).toBeUndefined();
+    expect(refused.error?.message).toBe('Esta categoría tiene calificaciones publicadas: no se puede eliminar');
+    expect(await history(id, ids[0])).toEqual({ score: 3, revisions: [] });
+    await prisma.grade.delete({ where: { id } });
+    await removeCategory(bucket)();
+  });
+
+  it('deletes a category when the delete comes first, and publishing its column then refuses it', async () => {
+    const { bucket, id } = await category();
+    const [deleted, published] = await queued(COLUMN_ROW, id, removeCategory(bucket), publish(id));
+    expect(deleted.error).toBeUndefined();
+    expect(published.error?.message).toBe('La calificación no pertenece a este curso y periodo');
+    expect(await columnExists(id)).toBe(false);
+    expect(await prisma.gradeBucket.count({ where: { id: bucket } })).toBe(0);
   });
 
   it('gives each of two changes made at once the score the other left', async () => {

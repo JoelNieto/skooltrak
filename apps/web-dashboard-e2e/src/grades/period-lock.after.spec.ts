@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { removeColumns } from '../support/grades';
 
 /**
  * ASM-002-S01: the teacher grade lock.
@@ -10,7 +11,7 @@ import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtu
  * The clock cannot be moved here, so the deadline-day boundary is covered by the Nest unit tests.
  *
  * Runs in the `after` project: the admin creates a published column in the review period (and the
- * teacher's attempts to change it fail), then `afterAll` deletes it.
+ * teacher's attempts to change it fail), then `afterAll` unpublishes and deletes it.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -67,7 +68,7 @@ test.describe('Period lock @FR-ASM-002.1 @FR-ASM-002.2 @FR-ASM-002.3', () => {
   });
 
   test.afterAll(async ({ request }) => {
-    if (columnId) await request.delete(`/api/v1/grades/${columnId}`, { headers: admin });
+    await removeColumns(request, [columnId]);
   });
 
   test.describe('teacher UI', () => {

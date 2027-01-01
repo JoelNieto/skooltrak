@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { removeColumns } from '../support/grades';
 
 /**
  * ASM-001-S09: the course gradebook (ASM-001-S02) shows the product's one average (BR-ASM-001.4): each bucket's mean,
@@ -72,8 +73,8 @@ test.describe('Course grid average @BR-ASM-001.4', () => {
   });
 
   test.afterAll(async ({ request }) => {
-    for (const id of gradeIds) await request.delete(`/api/v1/grades/${id}`, { headers: teacher });
-    if (bucketId) await request.delete(`/api/v1/grade-buckets/${bucketId}`, { headers: teacher });
+    await removeColumns(request, gradeIds);
+    if (bucketId) expect((await request.delete(`/api/v1/grade-buckets/${bucketId}`, { headers: teacher })).ok()).toBeTruthy();
   });
 
   test("the teacher's course grid weights each bucket's mean @BR-ASM-001.4", async ({ browser }) => {

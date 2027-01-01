@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { removeColumns } from '../support/grades';
 
 /**
  * ASM-001-S04: correcting a published score needs a reason and is kept in the cell's history;
@@ -85,7 +86,7 @@ test.describe('Published scores and publishing @FR-ASM-001.7 @FR-ASM-001.9', () 
         data: { periodId: book.periodId, reason: 'Restaurar dato de prueba E2E', cells: [{ ...ana, score: 4 }] },
       });
     }
-    if (newColumnId) await request.delete(`/api/v1/grades/${newColumnId}`, { headers: teacher });
+    await removeColumns(request, [newColumnId]);
   });
 
   test('a published score needs a reason, and the change is in the history @BR-ASM-001.8 @FR-ASM-001.8', async ({

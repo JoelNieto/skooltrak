@@ -154,6 +154,12 @@ export const gradebookEn: typeof gradebookEs = {
     publishConfirm: 'Do you want to publish this grade? It will show in the grade report.',
     publishedToast: 'Grade published',
     publishFailed: 'Couldn’t publish the grade',
+    unpublish: 'Unpublish',
+    unpublishTitle: 'Unpublish grade',
+    unpublishConfirm:
+      'Students and their families will no longer see it. They aren’t notified, and you can publish it again.',
+    unpublishedToast: 'Grade unpublished',
+    unpublishFailed: 'Couldn’t unpublish the grade',
     editTitle: 'Edit grade',
     deleteTitle: 'Delete grade',
     deleteConfirm: 'Do you want to delete this grade?',

@@ -120,6 +120,39 @@ export const WORK_ERRORS = {
     es: 'Los resultados de este grupo ya están publicados; no puedes quitar su horario',
     en: 'This group’s results are published, so you can’t remove its schedule',
   },
+  quizNotCounting: {
+    es: 'Marca que el quiz cuenta para la nota y elige su categoría y periodo',
+    en: 'Mark the quiz as counting toward the grade and choose its category and period',
+  },
+  quizCountsNeedsBoth: {
+    es: 'Para que el quiz cuente para la nota, elige su categoría y periodo',
+    en: 'For the quiz to count toward the grade, choose its category and period',
+  },
+  quizCategoryNotInCourse: {
+    es: 'La categoría no es de este curso',
+    en: 'The category isn’t part of this course',
+  },
+  quizPeriodNotInSchool: {
+    es: 'El periodo no es del año escolar actual de la escuela',
+    en: 'The period isn’t part of the school’s current year',
+  },
+  quizColumnExists: {
+    es: 'Este quiz ya tiene una columna en el libro de calificaciones; cambia allí su título, categoría y periodo',
+    en: 'This quiz already has a gradebook column. Change its title, category and period there',
+  },
+  quizNoScale: {
+    es: 'El curso no tiene una escala de notas configurada',
+    en: 'The course has no grade scale set up',
+  },
+  quizGradesChanged: {
+    es: 'Las notas cambiaron mientras decidías; revísalas antes de enviar',
+    en: 'The grades changed while you were deciding. Review them before sending',
+  },
+  quizCellRepeated: { es: 'Un estudiante está repetido', en: 'A student is repeated' },
+  quizColumnNoAssignment: {
+    es: 'Esta calificación viene de un quiz; no se puede vincular a una asignación',
+    en: 'This grade comes from a quiz, so it can’t be linked to an assignment',
+  },
   quizUnpublishAdmin: {
     es: 'Solo un administrador puede retirar los resultados publicados',
     en: 'Only an administrator can take back published results',

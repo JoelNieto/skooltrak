@@ -544,6 +544,8 @@ export default class Course {
   public id = input.required<string>();
   /** FR-ACA-001.26: `?canal=<id>`, the channel open in the Canales tab. */
   readonly canal = input<string>();
+  /** `?section=weights`: a link to where the course's grade categories are. */
+  readonly section = input<string>();
   public auth = inject(Auth);
   private modal = inject(Modal);
   private router = inject(Router);
@@ -576,10 +578,15 @@ export default class Course {
     return viewer?.kind === 'PARENT' ? (viewer.student?.id ?? null) : null;
   });
   /** Selected section; the tab list and panels follow it. Families start on Resumen. */
-  readonly tab = linkedSignal<{ family: boolean; canal: boolean }, string>({
-    source: () => ({ family: this.family(), canal: !!this.canal() && this.showChannels() }),
+  readonly tab = linkedSignal<{ family: boolean; canal: boolean; weights: boolean }, string>({
+    source: () => ({
+      family: this.family(),
+      canal: !!this.canal() && this.showChannels(),
+      weights: this.section() === 'weights' && !this.family(),
+    }),
     // FR-ACA-001.26, .27: a `?canal=` link opens on the Canales tab.
-    computation: ({ family, canal }) => (canal ? 'channels' : family ? 'overview' : 'grades'),
+    computation: ({ family, canal, weights }) =>
+      canal ? 'channels' : weights ? 'weights' : family ? 'overview' : 'grades',
   });
 
   protected readonly forbidden = computed(() => {

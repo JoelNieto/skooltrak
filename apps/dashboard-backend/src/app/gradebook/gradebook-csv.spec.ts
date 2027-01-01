@@ -13,8 +13,8 @@ describe('gradebookCsv', () => {
           name: 'Pruebas',
           weight: 100,
           columns: [
-            { id: 'g1', title: 'Taller, parte 1', date: '', published: true, publishedAt: null, assignment: null },
-            { id: 'g2', title: 'Prueba "corta"', date: '', published: false, publishedAt: null, assignment: null },
+            { id: 'g1', title: 'Taller, parte 1', date: '', published: true, publishedAt: null, assignment: null, quiz: null },
+            { id: 'g2', title: 'Prueba "corta"', date: '', published: false, publishedAt: null, assignment: null, quiz: null },
           ],
         },
       ],

@@ -44,6 +44,26 @@ export type QuizStudentProgress = (typeof QUIZ_STUDENT_PROGRESS)[number];
 export const QUIZ_PUBLISH_REASONS = ['NO_WRITTEN', 'NOT_CLOSED', 'IN_PROGRESS', 'LEFT_TO_GRADE'] as const;
 export type QuizPublishReason = (typeof QUIZ_PUBLISH_REASONS)[number];
 
+/** Why the scores of a quiz can't be sent to the gradebook (ACA-004 FR .18, BR .16). */
+export const QUIZ_GRADEBOOK_REASONS = [
+  'NOT_COUNTING',
+  'NO_CATEGORY',
+  'NO_PERIOD',
+  'NO_SCALE',
+  'PERIOD_CLOSED',
+  'PERIOD_LOCKED',
+  'NOTHING_PUBLISHED',
+  'NO_SCORES',
+] as const;
+export type QuizGradebookReason = (typeof QUIZ_GRADEBOOK_REASONS)[number];
+
+/** How a score to be sent compares with what its cell has (BR .17). */
+export const QUIZ_CELL_CHANGES = ['NEW', 'REPLACES', 'SAME'] as const;
+export type QuizCellChange = (typeof QUIZ_CELL_CHANGES)[number];
+
+/** The most cells one sending takes. */
+export const QUIZ_MAX_SENT_CELLS = 1000;
+
 /** Whether a student reads their score yet (FR .17). */
 export const QUIZ_RESULT_STATUSES = ['SCORED', 'WAITING'] as const;
 export type QuizResultStatus = (typeof QUIZ_RESULT_STATUSES)[number];

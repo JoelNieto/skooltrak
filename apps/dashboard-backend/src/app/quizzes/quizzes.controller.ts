@@ -1,12 +1,16 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { QuizGradebookSettingsInput, SendQuizGradesInput } from './dto/quiz-gradebook.input';
 import { QuizKeyInput } from './dto/quiz-grading.input';
 import { QuizListQueryDto } from './dto/quiz-list-query.dto';
 import { CopyQuizInput, CreateQuizInput, ScheduleQuizInput, UpdateQuizInput } from './dto/quiz.input';
+import { QuizGradebook } from './entities/quiz-gradebook.entity';
 import { QuizKeyEffect, QuizToGrade } from './entities/quiz-grading.entity';
 import { QuizAttemptDetail, QuizResults } from './entities/quiz-results.entity';
 import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
+import { AlsoManagesGrades } from './also-manages-grades.guard';
+import { QuizGradebookService } from './quiz-gradebook.service';
 import { QuizGradingService } from './quiz-grading.service';
 import { QuizResultsService } from './quiz-results.service';
 import { QuizzesService } from './quizzes.service';
@@ -25,6 +29,7 @@ export class QuizzesController {
     private readonly quizzesService: QuizzesService,
     private readonly resultsService: QuizResultsService,
     private readonly gradingService: QuizGradingService,
+    private readonly gradebookService: QuizGradebookService,
   ) {}
 
   @Get()
@@ -124,6 +129,39 @@ export class QuizzesController {
     @Param('classGroupId') classGroupId: string,
   ): Promise<QuizResults> {
     return this.resultsService.unpublish(req.user, id, classGroupId);
+  }
+
+  @Get(':id/gradebook')
+  @UseGuards(AlsoManagesGrades)
+  @ApiOperation({ summary: 'What sending the scores to the gradebook would change (FR-ACA-004.18, .19)' })
+  @ApiOkResponse({ type: QuizGradebook })
+  gradebook(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<QuizGradebook> {
+    return this.gradebookService.gradebook(req.user, id);
+  }
+
+  @Patch(':id/gradebook')
+  @UseGuards(AlsoManagesGrades)
+  @ApiOperation({ summary: 'Whether the quiz counts, with its category and period (FR-ACA-004.18)' })
+  @ApiOkResponse({ type: QuizGradebook })
+  gradebookSettings(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() input: QuizGradebookSettingsInput,
+  ): Promise<QuizGradebook> {
+    return this.gradebookService.settings(req.user, id, input);
+  }
+
+  @Post(':id/gradebook')
+  @HttpCode(200)
+  @UseGuards(AlsoManagesGrades)
+  @ApiOperation({ summary: 'Send the chosen scores to the quiz’s column (FR-ACA-004.18, .19; BR .17)' })
+  @ApiOkResponse({ type: QuizGradebook })
+  sendGrades(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() input: SendQuizGradesInput,
+  ): Promise<QuizGradebook> {
+    return this.gradebookService.send(req.user, id, input);
   }
 
   @Post()

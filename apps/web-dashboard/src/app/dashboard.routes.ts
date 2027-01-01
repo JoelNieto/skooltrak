@@ -368,6 +368,14 @@ export const DASHBOARD_ROUTES: Route[] = [
         data: translatedTitle('nav.quizzes'),
         ...withTexts(quizzesTexts),
       },
+      {
+        // ACA-004 FR .18, .19: what a sending to the gradebook would write.
+        path: 'quizzes/:id/gradebook',
+        canActivate: [permissionGuard('MANAGE_QUIZZES'), permissionGuard('MANAGE_GRADES')],
+        loadComponent: () => import('./quizzes/quiz-gradebook'),
+        data: translatedTitle('nav.quizzes'),
+        ...withTexts(quizzesTexts),
+      },
       { path: 'quizzes/:id/edit', redirectTo: 'quizzes/:id' },
       {
         path: 'files',

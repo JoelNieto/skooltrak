@@ -194,9 +194,12 @@ export class QuizzesService {
         if (started) throw new ConflictException(apiError('work.quizAnsweredChange'));
         await this.write(tx, quiz.id, changes);
       }
+      // Another course's categories and column aren't this quiz's: it starts without counting (BR .16).
+      if (moving) await tx.grade.updateMany({ where: { quizId: quiz.id }, data: { quizId: null } });
       await tx.quiz.update({
         where: { id: quiz.id },
         data: {
+          ...(moving && { counts: false, bucket: { disconnect: true }, period: { disconnect: true } }),
           ...(input.title !== undefined && { title: input.title }),
           ...(input.details !== undefined && { details: cleanRichText(input.details) }),
           ...(limit !== undefined && { timeLimitMinutes: limit }),

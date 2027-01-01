@@ -172,7 +172,7 @@ export class GradeAccessService {
   async gradeRef(id: string) {
     const grade = await this.prisma.grade.findUnique({
       where: { id },
-      select: { id: true, courseId: true, periodId: true, published: true },
+      select: { id: true, courseId: true, periodId: true, published: true, quizId: true },
     });
     if (!grade) throw new NotFoundException(apiError('family.gradeNotFound'));
     return grade;

@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
+import { GradesModule } from '../grades/grades.module';
 import { CLOCK, systemClock } from '../home/home-time';
 import { PrismaModule } from '../prisma.module';
 import { QuizAnswersController } from './quiz-answers.controller';
 import { QuizDeadlinesService } from './quiz-deadlines.service';
+import { QuizGradebookService } from './quiz-gradebook.service';
 import { QuizGradingService } from './quiz-grading.service';
 import { QuizResultsService } from './quiz-results.service';
 import { QuizzesController } from './quizzes.controller';
@@ -16,10 +18,11 @@ import { StudentQuizzesService } from './student-quizzes.service';
     QuizzesService,
     QuizResultsService,
     QuizGradingService,
+    QuizGradebookService,
     StudentQuizzesService,
     QuizDeadlinesService,
     { provide: CLOCK, useValue: systemClock },
   ],
-  imports: [PrismaModule],
+  imports: [PrismaModule, GradesModule],
 })
 export class QuizzesModule {}

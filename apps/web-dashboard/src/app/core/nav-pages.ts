@@ -206,9 +206,7 @@ export class NavPages {
         title: t('nav.teachersSection'),
         items: [
           ...(can('VIEW_SCHEDULES') ? [item('mySchedule', 'calendar-days', 'teacher/schedule')] : []),
-          item('attendance', 'clipboard-check', 'teacher/attendance'),
           item('gradebook', 'star', 'teacher/gradebook'),
-          item('reports', 'chart-line', 'teacher/reports'),
         ],
       });
     }

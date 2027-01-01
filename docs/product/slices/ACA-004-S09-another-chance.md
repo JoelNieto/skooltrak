@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.22; the exception of BR-ACA-004.9 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -75,12 +75,12 @@ It only adds; nothing is removed.
 Both need `MANAGE_QUIZZES` and reach what the other quiz routes reach.
 
 ## Layers touched
-- [ ] Prisma migration: one table and one column
-- [ ] `libs/shared`: limits, the texts of two notifications
-- [ ] Nest: give, change and take back; the student's own times; the latest attempt in results, grading, gradebook and the teacher's home
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: the form and what *Resultados* shows; earlier attempts; the student's list, home and start page
-- [ ] Tests: Nest unit and http, on PostgreSQL (giving time while the student starts, saves or hands in), web unit, Playwright tagged `@FR-ACA-004.22`, in Spanish and English, at 390 px and desktop
+- [x] Prisma migration: one table and one column
+- [x] `libs/shared`: limits, the texts of two notifications
+- [x] Nest: give, change and take back; the student's own times; the latest attempt in results, grading, gradebook and the teacher's home
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: the form and what *Resultados* shows; earlier attempts; the student's list, home and start page
+- [x] Tests: Nest unit and http, on PostgreSQL (giving time while the student starts, saves or hands in), web unit, Playwright tagged `@FR-ACA-004.22`, in Spanish and English, at 390 px and desktop
 
 ## Out of scope for this slice
 - Giving it to several students at once. To the whole group: move its closing time.
@@ -88,6 +88,6 @@ Both need `MANAGE_QUIZZES` and reach what the other quiz routes reach.
 - Keeping the best score of several attempts.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
-- [ ] FRD slice table, section 5 and 6, and `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Every screen looked at in both languages, at 390 px and desktop width
+- [x] FRD slice table, section 5 and 6, and `capabilities.md` updated

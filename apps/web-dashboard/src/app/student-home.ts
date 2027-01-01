@@ -19,10 +19,12 @@ import { assignmentTypeOf, HomeAssignmentType, HomeWorkStatus, workStatusOf } fr
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import Auth from './auth/auth';
 import { RecentChannelPosts } from './communication/recent-channel-posts';
 import { atTime, capitalize, isoDayIn, oneDecimal, theTime } from './core/formatting';
 import { I18n } from './core/i18n/i18n';
 import { loaded } from './core/loaded';
+import { HomeQuizzes } from './quizzes/home-quizzes';
 import { STUDENT_TEXTS } from './students/i18n/student.texts';
 
 type Ref = { id: string; name: string };
@@ -102,6 +104,7 @@ const BAND_BADGE: Record<GradeBand, BadgeTone> = { EXCELLENT: 'success', PASSING
     RouterLink,
     PageHeader,
     EmptyState,
+    HomeQuizzes,
     RecentChannelPosts,
     StatCard,
     Icon,
@@ -238,6 +241,10 @@ const BAND_BADGE: Record<GradeBand, BadgeTone> = { EXCELLENT: 'success', PASSING
         color="info"
       />
     </div>
+
+    @if (takesQuizzes()) {
+      <app-home-quizzes />
+    }
 
     <div class="mt-6 flex flex-wrap gap-6">
       <section uiCard bleed class="min-w-0 flex-[999_1_560px]" aria-labelledby="work-title">
@@ -425,6 +432,8 @@ const BAND_BADGE: Record<GradeBand, BadgeTone> = { EXCELLENT: 'success', PASSING
 })
 export default class StudentHome {
   protected readonly formats = inject(Formats);
+  readonly #auth = inject(Auth);
+  protected readonly takesQuizzes = computed(() => this.#auth.hasPermission('VIEW_QUIZZES'));
   protected readonly t = inject(I18n).area(STUDENT_TEXTS);
   // ── HOM-001-S04: now / next, today's classes, upcoming and overdue work ──
   public today = httpResource<StudentToday>(() => '/api/v1/home/student/today');

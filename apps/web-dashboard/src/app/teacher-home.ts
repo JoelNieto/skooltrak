@@ -130,6 +130,14 @@ type TeacherSummary = {
     coursesWithoutScale: number;
   } | null;
   familyMessages: { unanswered: number; stale: number };
+  /** Null without `MANAGE_QUIZZES` (FR-ACA-004.20). */
+  quizzes?: {
+    answersToGrade: number;
+    quizzesToGrade: number;
+    top: { quizId: string; title: string; courseName: string; count: number } | null;
+    unscheduled: number;
+    unscheduledQuizId: string | null;
+  } | null;
 };
 
 /** `GET /api/v1/home/teacher/attention` (HOM-001 FR .10 .11). */
@@ -178,6 +186,7 @@ type PendingRow = {
   title: string;
   detail: string;
   link: (string | null)[] | string;
+  query?: Record<string, string>;
 };
 
 /** Labels as in the assignment form. */
@@ -391,13 +400,12 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
                 <li class="border-t border-line first:border-t-0">
                   <a
                     [routerLink]="row.link"
+                    [queryParams]="row.query"
                     class="flex min-h-11 items-center gap-3 py-2.5 text-ink hover:no-underline"
                   >
-                    <ui-icon
-                      [name]="row.icon"
-                      class="flex size-9 shrink-0 items-center justify-center rounded-field"
-                      [class]="row.iconClass"
-                    />
+                    <span class="flex size-9 shrink-0 items-center justify-center rounded-field" [class]="row.iconClass">
+                      <ui-icon [name]="row.icon" class="text-xl" />
+                    </span>
                     <span class="min-w-0 flex-1">
                       <span class="block font-medium text-ink-strong">{{ row.title }}</span>
                       <span class="block text-xs text-ink-muted">{{ row.detail }}</span>
@@ -949,7 +957,7 @@ export default class TeacherHome {
     const summary = this.summary.value();
     if (!summary) return [];
     const rows: PendingRow[] = [];
-    const { toReview, grades } = summary;
+    const { toReview, grades, quizzes } = summary;
     if (toReview.submissions > 0) {
       rows.push({
         icon: 'clipboard-check',
@@ -986,6 +994,28 @@ export default class TeacherHome {
         title: `Publicar ${plural(grades.unpublished, 'calificación', 'calificaciones')}`,
         detail: `En ${plural(grades.coursesWithUnpublished, 'curso', 'cursos')}`,
         link: grades.topCourseId ? ['/courses', grades.topCourseId] : '/courses',
+      });
+    }
+    // BR-HOM-001.23: the quizzes go last.
+    if (quizzes?.top && quizzes.answersToGrade > 0) {
+      const { top } = quizzes;
+      rows.push({
+        icon: 'list-checks',
+        iconClass: 'bg-warning/15 text-warning',
+        title: `Calificar ${plural(quizzes.answersToGrade, 'respuesta', 'respuestas')}`,
+        detail: `${top.title} (${top.courseName}) · ${top.count} por calificar`,
+        link: ['/quizzes', top.quizId, 'grade'],
+      });
+    }
+    if (quizzes && quizzes.unscheduled > 0) {
+      const only = quizzes.unscheduledQuizId;
+      rows.push({
+        icon: 'calendar-clock',
+        iconClass: 'bg-action-subtle text-primary',
+        title: `Programar ${plural(quizzes.unscheduled, 'quiz', 'quizzes')}`,
+        detail: 'Sin horario',
+        link: only ? ['/quizzes', only] : '/quizzes',
+        query: only ? { tab: 'schedule' } : { state: 'DRAFT' },
       });
     }
     return rows;

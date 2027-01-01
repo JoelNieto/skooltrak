@@ -84,6 +84,7 @@ export const quizzesEs = {
   list: {
     filter: 'Filtrar quizzes',
     search: 'Buscar por título o curso',
+    searchTitle: 'Buscar por título',
     one: 'quiz',
     many: 'quizzes',
     name: 'Título',
@@ -117,6 +118,7 @@ export const quizzesEs = {
     emptyHint: 'Aquí aparecen los quizzes cuando tu docente los programa.',
     loading: 'Cargando tus quizzes',
     loadFailed: 'No se pudieron cargar tus quizzes',
+    viewAll: 'Ver todos',
     oneMinute: '{{ count }} minuto',
     manyMinutes: '{{ count }} minutos',
     noLimit: 'Sin límite de tiempo',

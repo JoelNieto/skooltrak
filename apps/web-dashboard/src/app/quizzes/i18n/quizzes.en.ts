@@ -84,6 +84,7 @@ export const quizzesEn: typeof quizzesEs = {
   list: {
     filter: 'Filter quizzes',
     search: 'Search by title or course',
+    searchTitle: 'Search by title',
     one: 'quiz',
     many: 'quizzes',
     name: 'Title',
@@ -117,6 +118,7 @@ export const quizzesEn: typeof quizzesEs = {
     emptyHint: 'Quizzes show up here when your teacher schedules them.',
     loading: 'Loading your quizzes',
     loadFailed: 'We couldn’t load your quizzes',
+    viewAll: 'View all',
     oneMinute: '{{ count }} minute',
     manyMinutes: '{{ count }} minutes',
     noLimit: 'No time limit',

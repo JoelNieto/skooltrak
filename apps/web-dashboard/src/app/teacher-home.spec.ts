@@ -320,6 +320,81 @@ describe('TeacherHome "Tu día" (HOM-001-S13)', () => {
     expect(show).toHaveBeenCalled();
   });
 
+  describe('quizzes in "Pendientes" @FR-ACA-004.20', () => {
+    const quizzes = {
+      answersToGrade: 3,
+      quizzesToGrade: 2,
+      top: { quizId: 'q1', title: 'Fracciones', courseName: 'Matemáticas', count: 2 },
+      unscheduled: 1,
+      unscheduledQuizId: 'q2',
+    };
+    const summary = async (over: object) => {
+      http
+        .expectOne((r) => r.url === '/api/v1/home/teacher/summary')
+        .flush({
+          attendance: { rate: null, lowestGroup: null },
+          toReview: {
+            submissions: 1,
+            assignments: 1,
+            oldestSubmittedAt: null,
+            top: { assignmentId: 'a1', title: 'Taller', courseName: 'Matemáticas', count: 1 },
+          },
+          grades: null,
+          periodClose: null,
+          average: null,
+          familyMessages: { unanswered: 0, stale: 0 },
+          ...over,
+        });
+      await settle();
+    };
+    const pending = () => el().querySelector('section[aria-labelledby="pending-title"]') as HTMLElement;
+    const links = () =>
+      [...pending().querySelectorAll('a')].map((a) => [
+        [...a.querySelectorAll('span.block')].map((line) => line.textContent?.trim()).join(' | '),
+        a.getAttribute('href'),
+      ]);
+    const nothing = { submissions: 0, assignments: 0, oldestSubmittedAt: null, top: null };
+
+    it('adds what waits to grade and to schedule, last', async () => {
+      await summary({ quizzes });
+
+      expect(links()).toEqual([
+        ['Revisar 1 entrega | Taller (Matemáticas) · 1 por revisar', '/assignments/a1'],
+        ['Calificar 3 respuestas | Fracciones (Matemáticas) · 2 por calificar', '/quizzes/q1/grade'],
+        ['Programar 1 quiz | Sin horario', '/quizzes/q2?tab=schedule'],
+      ]);
+    });
+
+    it('opens the drafts when several have no schedule, and says one answer in singular', async () => {
+      await summary({
+        toReview: nothing,
+        quizzes: {
+          ...quizzes,
+          answersToGrade: 1,
+          top: { ...quizzes.top, count: 1 },
+          unscheduled: 4,
+          unscheduledQuizId: null,
+        },
+      });
+
+      expect(links()).toEqual([
+        ['Calificar 1 respuesta | Fracciones (Matemáticas) · 1 por calificar', '/quizzes/q1/grade'],
+        ['Programar 4 quizzes | Sin horario', '/quizzes?state=DRAFT'],
+      ]);
+    });
+
+    it.each([
+      ['null', { quizzes: null }],
+      ['missing', {}],
+      ['all at zero', { quizzes: { ...quizzes, answersToGrade: 0, top: null, unscheduled: 0 } }],
+    ])('says nothing of them when they are %s', async (_, over) => {
+      await summary({ toReview: nothing, ...over });
+
+      expect(text(pending())).toContain('No tienes entregas ni notas pendientes.');
+      expect(pending().querySelector('a')).toBeNull();
+    });
+  });
+
   it('shows an inline error with "Reintentar" @FR-HOM-001.37', async () => {
     http.expectOne((r) => r.url === '/api/v1/home/teacher/today').flush('boom', { status: 500, statusText: 'Server Error' });
     await settle();

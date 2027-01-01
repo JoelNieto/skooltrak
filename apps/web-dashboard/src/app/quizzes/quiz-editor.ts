@@ -52,8 +52,11 @@ import Auth from '../auth/auth';
 import { apiErrorMessage } from '../core/api-error-message';
 import { wallClockIn } from '../core/formatting';
 import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
 import { loadErrorText } from '../core/load-error-text';
 import { mediaQuery } from '../core/media-query';
+import Store from '../core/store';
+import { isValidId } from '../core/validators';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 import { QuizCourseCombobox } from './quiz-course-combobox';
 import type { QuizLeaveGuarded } from './quiz-editor-leave';
@@ -89,6 +92,9 @@ import { QuizStateBadge } from './quiz-state-badge';
 
 /** The address of a quiz not saved yet. */
 const NEW = 'new';
+
+/** What `GET /api/v1/courses/:id` says of a course that a new quiz is asked for. */
+type AskedCourse = { id: string; name: string; schoolId: string; viewer?: { kind: string } };
 
 type Tab = 'questions' | 'schedule' | 'results';
 
@@ -213,7 +219,7 @@ type Tab = 'questions' | 'schedule' | 'results';
                 } @else {
                   <app-quiz-course-combobox
                     data-field="course"
-                    [course]="course()"
+                    [course]="savedCourse()"
                     [formField]="quizForm.courseId"
                     (only)="chooseOnlyCourse($event)"
                   />
@@ -429,6 +435,9 @@ export default class QuizEditor implements QuizLeaveGuarded {
   readonly tab = input<string>();
   /** `?group=`: the group of the results. */
   readonly group = input<string>();
+  /** `?course=<id>` on a new quiz: the course it was asked for from. */
+  readonly course = input<string>();
+  readonly #store = inject(Store);
 
   readonly #http = inject(HttpClient);
   readonly #router = inject(Router);
@@ -478,7 +487,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
   /** The draft as the server has it: what differs from it is unsaved. */
   readonly #baseline = signal<QuizDraftState>(this.model());
   protected readonly savedId = signal('');
-  protected readonly course = signal<QuizCourseRef | null>(null);
+  protected readonly savedCourse = signal<QuizCourseRef | null>(null);
   protected readonly openKey = signal<string | null>(null);
   /** Questions that have been left or saved: only they say what they are missing. */
   readonly #reviewed = signal<ReadonlySet<string>>(new Set());
@@ -522,6 +531,10 @@ export default class QuizEditor implements QuizLeaveGuarded {
   protected readonly quiz = httpResource<QuizDetail>(() => {
     const id = this.id();
     return id === NEW || id === this.#created() ? undefined : `/api/v1/quizzes/${id}`;
+  });
+  readonly #askedCourse = httpResource<AskedCourse>(() => {
+    const course = this.course();
+    return this.id() === NEW && isValidId(course) ? `/api/v1/courses/${course}` : undefined;
   });
   protected readonly notFound = computed(() => (this.quiz.error() as HttpErrorResponse | undefined)?.status === 404);
   protected readonly errorText = loadErrorText(
@@ -598,6 +611,10 @@ export default class QuizEditor implements QuizLeaveGuarded {
       untracked(() => this.#load(quiz));
     });
     effect(() => {
+      const course = loaded(this.#askedCourse);
+      if (course) untracked(() => this.#presetAsked(course));
+    });
+    effect(() => {
       const tab = this.activeTab();
       const ready = this.ready();
       untracked(() => ready && this.#showTab(tab));
@@ -618,7 +635,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
     this.#leaving = false;
     this.#created.set('');
     this.savedId.set('');
-    this.course.set(null);
+    this.savedCourse.set(null);
     this.ready.set(false);
     this.#copy.close();
     this.#keys.close();
@@ -646,7 +663,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
     if (this.ready() || quiz.id !== this.id()) return;
     const draft = fromDetail(quiz);
     this.savedId.set(quiz.id);
-    this.course.set(quiz.course);
+    this.savedCourse.set(quiz.course);
     this.detail.set(quiz);
     this.#defaultTab.set(quiz.state === 'CLOSED' || quiz.state === 'PUBLISHED' ? 'results' : 'questions');
     this.#hold(draft, null, new Set(draft.questions.map((q) => q.key)));
@@ -688,10 +705,22 @@ export default class QuizEditor implements QuizLeaveGuarded {
 
   protected chooseOnlyCourse(courseId: string): void {
     this.#onlyCourse = courseId;
+    this.#preset(courseId);
+  }
+
+  /** A course chosen for the teacher, so it isn't a change of theirs. */
+  #preset(courseId: string): void {
     if (this.id() !== NEW || this.model().courseId) return;
     this.model.update((m) => ({ ...m, courseId }));
-    // Chosen for the teacher, so it isn't a change of theirs.
     this.#baseline.update((m) => ({ ...m, courseId }));
+  }
+
+  /** Only one the teacher could choose here: one they work on, of the school on screen. */
+  #presetAsked({ id, name, schoolId, viewer }: AskedCourse): void {
+    if (viewer?.kind !== 'STAFF' || schoolId !== this.#store.currentSchoolId() || this.model().courseId) return;
+    // The list may not bring it: its name is shown anyway.
+    this.savedCourse.set({ id, name });
+    this.#preset(id);
   }
 
   protected edit(key: string, change: (question: QuestionDraft) => QuestionDraft): void {
@@ -991,7 +1020,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
       id: this.savedId(),
       title: title.trim(),
       courseId,
-      course: this.course(),
+      course: this.savedCourse(),
       dirty: this.dirty,
       save: () => this.#saveUnsaved(),
     });
@@ -1077,7 +1106,7 @@ export default class QuizEditor implements QuizLeaveGuarded {
     this.model.update((m) => applyIds(m, ids));
     this.#baseline.set(applyIds(sent, ids));
     this.#reviewed.update((seen) => new Set([...seen, ...sent.questions.map((q) => q.key)]));
-    this.course.set(saved.course);
+    this.savedCourse.set(saved.course);
     this.detail.set(saved);
     this.savedId.set(saved.id);
     this.#toast.showSuccess(this.t('editor.saved'));

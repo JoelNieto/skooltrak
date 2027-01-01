@@ -4,6 +4,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
@@ -16,6 +17,7 @@ import Store from '../core/store';
 import { RAW_KEY, speakEnglish } from '../testing/language';
 import { differing, screenText, spanishLeft } from '../testing/screen';
 import Quizzes from './quizzes';
+import { QuizTable } from './quiz-table';
 
 const LIST = '/api/v1/quizzes';
 const item = (n: number) => ({
@@ -69,6 +71,8 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
       await new Promise((resolve) => setTimeout(resolve));
     }
   };
+  /** The page's table, which holds what is done to a row. */
+  const table = () => harness.routeDebugElement?.query(By.directive(QuizTable)).componentInstance;
   const lists = () => http.match((r) => r.url === LIST).filter((r) => !r.cancelled);
   const answer = async (list: unknown = page([item(1)]), status = 200): Promise<TestRequest> => {
     await settle();
@@ -154,7 +158,7 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
   it('asks before deleting, then reloads', async () => {
     await open();
     await answer(page([item(1), item(2)]));
-    const component = harness.routeDebugElement?.componentInstance as unknown as { remove(q: unknown): Promise<void> };
+    const component = table() as unknown as { remove(q: unknown): Promise<void> };
     void component.remove(item(1));
     await settle();
 
@@ -170,7 +174,7 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
   it('goes back a page when the last row of a later one is deleted', async () => {
     await open('/quizzes?page=2');
     await answer(page([item(11)], 11));
-    const component = harness.routeDebugElement?.componentInstance as unknown as { remove(q: unknown): Promise<void> };
+    const component = table() as unknown as { remove(q: unknown): Promise<void> };
     void component.remove(item(11));
     await settle();
     http.expectOne({ url: `${LIST}/q11`, method: 'DELETE' }).flush({ id: 'q11' });
@@ -234,7 +238,7 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
     await open();
     await answer();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const component = harness.routeDebugElement?.componentInstance as unknown as {
+    const component = table() as unknown as {
       onAction(action: string, quiz: unknown): void;
     };
     element().querySelector<HTMLButtonElement>('[aria-label="Acciones para Fracciones 1"]')?.click();

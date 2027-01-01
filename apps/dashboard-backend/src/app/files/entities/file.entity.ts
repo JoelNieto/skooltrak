@@ -6,15 +6,18 @@ import { School } from '../../schools/entities/school.entity';
 
 export class File
   implements
-    Prisma.FileGetPayload<{
-      include: {
-        owner: true;
-        sharesUsers: { include: { user: true } };
-        sharesSchools: { include: { school: true } };
-        sharesClassGroups: { include: { classGroup: true } };
-        sharesCourses: { include: { course: true } };
-      };
-    }>
+    Omit<
+      Prisma.FileGetPayload<{
+        include: {
+          owner: true;
+          sharesUsers: { include: { user: true } };
+          sharesSchools: { include: { school: true } };
+          sharesClassGroups: { include: { classGroup: true } };
+          sharesCourses: { include: { course: true } };
+        };
+      }>,
+      'storageKey'
+    >
 {
     id: string;
 
@@ -29,8 +32,6 @@ export class File
     mimeType: string;
 
     size: number;
-
-    storageKey: string;
 
     sharesUsers: FileShareUser[];
 

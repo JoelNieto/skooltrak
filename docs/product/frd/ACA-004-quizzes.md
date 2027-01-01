@@ -187,5 +187,5 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 | [ACA-004-S05](../slices/ACA-004-S05-results.md) | Automatic grading, the score at hand-in, results by group, publishing, right answers after closing | .13 .15 .17 | Done (#295) |
 | [ACA-004-S06](../slices/ACA-004-S06-grade-answers.md) | Teacher: grade written answers, change a score, correct the answer key | .14 .16 | Done (#299) |
 | [ACA-004-S07](../slices/ACA-004-S07-gradebook.md) | Scores to the gradebook, and sending again | .18 .19 | Done (#300) |
-| [ACA-004-S08](../slices/ACA-004-S08-homes-notifications.md) | Homes, *Pendientes*, course tab and notifications | .20 .21 | In progress |
+| [ACA-004-S08](../slices/ACA-004-S08-homes-notifications.md) | Homes, *Pendientes*, course tab and notifications | .20 .21 | In review |
 | ACA-004-S09 | Another chance or more time for one student | .22 | Proposed |

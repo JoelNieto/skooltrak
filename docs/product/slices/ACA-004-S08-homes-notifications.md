@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [ACA-004](../frd/ACA-004-quizzes.md) |
 | **Implements** | FR-ACA-004.20, .21; FR-HOM-001.15 and the quiz rows of FR-HOM-001.8 |
-| **Status** | In progress |
+| **Status** | In review |
 | **Branch** | `claude/admiring-johnson-a4bscg` |
 | **Estimate** | 3 days |
 
@@ -64,18 +64,19 @@ And students, guardians and the homeroom teacher of another course don't see it
 - **In the same transaction** as the change, with the quiz held: two changes at once can't leave two notifications or an old one.
 - **Only inside Skooltrak:** no email and no push. The phone app is for families; a student reads these on the web.
 - **Opening a notification:** the web page only marked it as read. The quiz ones now also open the quiz. The others stay as they are: some belong to another school of the same person, which the web can't switch to from a link.
+- **Course tabs on a phone** are taller (64 px): a label wraps under its icon, and the 40 px tab cut it close.
 - **Languages:** *Quizzes*, the student's home and the notifications are in Spanish and English. The teacher's home and the course page are still in Spanish until their LOC-001 slice, and so are the new rows there.
 
 ## Data
 `Notification` gains `quizScheduleId?` (`Cascade`): a notification goes with the schedule it is about, also when the quiz, the course or the group is deleted. Nothing is removed.
 
 ## Layers touched
-- [ ] Prisma migration: one column, its index and key
-- [ ] `libs/shared`: the texts of `QUIZ_SCHEDULED` and `QUIZ_RESULTS`
-- [ ] Nest: notifications when scheduling, unscheduling, deleting, publishing and taking back; `soon` in `GET /me/quizzes`; `quizzes` in the teacher's summary
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: the student's section, the teacher's rows, the course tab, opening a notification
-- [ ] Tests: Nest unit and http, on PostgreSQL, web unit, Playwright tagged `@FR-ACA-004.20` and `.21`, in Spanish and English, at 390 px and desktop
+- [x] Prisma migration: one column, its index and key
+- [x] `libs/shared`: the texts of `QUIZ_SCHEDULED` and `QUIZ_RESULTS`
+- [x] Nest: notifications when scheduling, unscheduling, deleting, publishing and taking back; `soon` in `GET /me/quizzes`; `quizzes` in the teacher's summary
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: the student's section, the teacher's rows, the course tab, opening a notification
+- [x] Tests: Nest unit and http, on PostgreSQL, web unit, Playwright tagged `@FR-ACA-004.20` and `.21`, in Spanish and English, at 390 px and desktop
 
 ## Out of scope for this slice
 - Another chance or more time (S09).
@@ -84,8 +85,8 @@ And students, guardians and the homeroom teacher of another course don't see it
 - Telling a student who joins the group after the quiz was scheduled: their home and *Quizzes* show it. Renaming a quiz doesn't rewrite the notifications already sent.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Another group, course or school gets nothing (test)
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
-- [ ] HOM-001 Q12 and its FR .8 and .15 no longer say that quizzes wait
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Another group, course or school gets nothing (test)
+- [x] Every screen looked at in both languages, at 390 px and desktop width
+- [x] HOM-001 Q12 and its FR .8 and .15 no longer say that quizzes wait
+- [x] FRD slice table + `capabilities.md` updated

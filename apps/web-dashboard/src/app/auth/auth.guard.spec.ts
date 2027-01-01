@@ -160,6 +160,15 @@ describe('dashboard routes, by who is signed in', () => {
     expect(leaf(router)?.canMatch).toEqual([guard]);
   });
 
+  it.each(['/teacher/attendance', '/teacher/reports'])('goes from the removed page %s to the home', async (url) => {
+    signIn({ organizationId: 'org-1', role: 'TEACHER', step: 'completed' });
+
+    const router = await open(url);
+
+    expect(router.url).toBe('/home');
+    expect(leaf(router)?.canMatch).toEqual([teacherGuard]);
+  });
+
   it('sends an admin in the middle of the setup to the wizard', async () => {
     signIn({ organizationId: 'org-1', role: 'ORG_ADMIN', step: 'school-setup' });
 

@@ -78,7 +78,7 @@ Code: `grade-metrics`, `grade-buckets`, `grades`, `student-grades`, `grade-repor
 | Period and school-year closure: per-school period states (*Abierto*, *En revisión*, *Cerrado*), teachers locked out after the grace days, admins close and reopen periods with a checklist; year-closure wizard freezes each student's results, promotes students not in recovery and rolls the school to the next year, then settles recovery (premedia and media, up to 3 failed courses, results entered by administration); past years read from the frozen records | Planned (FRD Ready; S01 Ready) | [ASM-002](frd/ASM-002-period-and-year-closure.md) |
 
 ## ATT: Attendance
-Code: `attendance`; routes `/teacher/attendance`, `/student/attendance`, `/attendance-reporting`
+Code: `attendance`; routes `/student/attendance`, `/attendance-reporting`; teachers take it from their home page and a course's attendance tab
 
 | Capability | Status | FRD |
 |---|---|---|
@@ -169,7 +169,7 @@ Code: `libs/auth` (user and organization language, emails), `apps/web-dashboard`
 
 | Capability | Status | FRD |
 |---|---|---|
-| Interface in Spanish or English: organization default set by the school admin, own choice per user, ES / EN switch on signed-out pages; screens, API errors, notifications, emails, pushes and exports follow it; web first, then mobile; `web-admin` stays in Spanish | Partial (S01 choose English in my profile, app frame and profile page translated: live; S02 organization default: live; S03 shared components, dates and money: live; S04 API errors, first part (sign-in, permissions, forms): live; S05 signed-out pages: live; S06 in-app notifications: live; S07 account and invitation emails: live; S08 grade, reminder and store emails: merged; S09 guardian screens: live; S10 student screens: live; S11 onboarding for families and students: merged; S12 channels, direct messages and school inbox: merged; S13 family finances, checkout and receipt: merged; S14 store for buyers: live; S15 teacher home, gradebook and attendance: in review; S16–S27 proposed) | [LOC-001](frd/LOC-001-interface-language.md) |
+| Interface in Spanish or English: organization default set by the school admin, own choice per user, ES / EN switch on signed-out pages; screens, API errors, notifications, emails, pushes and exports follow it; web first, then mobile; `web-admin` stays in Spanish | Partial (S01 choose English in my profile, app frame and profile page translated: live; S02 organization default: live; S03 shared components, dates and money: live; S04 API errors, first part (sign-in, permissions, forms): live; S05 signed-out pages: live; S06 in-app notifications: live; S07 account and invitation emails: live; S08 grade, reminder and store emails: merged; S09 guardian screens: live; S10 student screens: live; S11 onboarding for families and students: merged; S12 channels, direct messages and school inbox: merged; S13 family finances, checkout and receipt: merged; S14 store for buyers: live; S15 teacher home, gradebook and attendance: live; S16–S27 proposed) | [LOC-001](frd/LOC-001-interface-language.md) |
 
 ## PLT: Platform Administration
 Code: `apps/web-admin`, `apps/admin-backend`

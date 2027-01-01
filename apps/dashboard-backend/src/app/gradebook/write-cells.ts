@@ -12,7 +12,8 @@ export const cellKey = (cell: { gradeId: string; studentId: string }) => `${cell
 
 /**
  * Writes checked cells in the caller's transaction: the gradebook's save and the sending of a quiz's
- * scores (ACA-004 BR .17). It locks the rows, refuses them all with 409 when one changed since it was
+ * scores (ACA-004 BR .17). The caller already holds the columns, and `isPublished` answers from them.
+ * It locks the rows, refuses them all with 409 when one changed since it was
  * loaded (ASM-001 BR .7) and with 400 when a published score changes without a reason, creates the
  * missing rows and keeps the revisions (BR .8).
  */
@@ -32,7 +33,7 @@ export async function writeCells(
   await tx.$queryRaw`
     SELECT "id" FROM "student_grades"
     WHERE "gradeId" IN (${Prisma.join(gradeIds)}) AND "studentId" IN (${Prisma.join(studentIds)})
-    FOR UPDATE`;
+    ORDER BY "id" FOR UPDATE`;
   const existing = await tx.studentGrade.findMany({
     where: pairs,
     select: { id: true, gradeId: true, studentId: true, score: true, excused: true, comments: true, updatedAt: true },
@@ -67,7 +68,8 @@ export async function writeCells(
   }
 
   const updates = cells.filter((cell) => byKey.has(cellKey(cell)));
-  const creates = cells.filter((cell) => !byKey.has(cellKey(cell)));
+  // In one order for everyone, so that two saves adding the same rows don't wait for each other.
+  const creates = cells.filter((cell) => !byKey.has(cellKey(cell))).sort((a, b) => cellKey(a).localeCompare(cellKey(b)));
   if (updates.length) {
     // `setComment` false keeps the stored comment (the cell's comment was not part of the change).
     const values = updates.map(

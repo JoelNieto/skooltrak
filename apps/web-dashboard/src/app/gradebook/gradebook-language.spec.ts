@@ -308,6 +308,28 @@ describe('The gradebook and a grade in Spanish and English (LOC-001-S15)', () =>
       expect(inputs()[3].value).toBe('4');
     });
 
+    it('says a grade was published while typing, in the language on screen, and keeps the values', async () => {
+      await switchTo('en');
+      await grid();
+      type(inputs()[3], '4');
+      await settle();
+      button('Save draft').click();
+      const message = 'Give the reason for the change';
+      await settle({
+        [CELLS]: new Failure(400, { message, cells: [{ gradeId: 'g2', studentId: 's2', reason: message }] }),
+        [BOOK]: book(),
+      });
+
+      shows(
+        'A grade was published while you were typing. Save again and give the reason for the change. Your changes are still here.',
+      );
+      expect(inputs()[3].value).toBe('4');
+      inEnglish();
+      await switchTo('es');
+      await settle();
+      shows('Se publicó una calificación mientras escribías. Guarda de nuevo e indica el motivo del cambio.');
+    });
+
     it('writes the refused cells’ reasons, and plain words after a switch or for a failure', async () => {
       await saveRefused(400, { message: 'Hay valores inválidos', cells: [{ reason: 'Entre 1 y 5' }, { reason: 'Entre 1 y 5' }] });
       shows('Hay valores inválidos: Entre 1 y 5. Tus cambios siguen aquí.');
@@ -515,6 +537,29 @@ describe('The gradebook and a grade in Spanish and English (LOC-001-S15)', () =>
       expect(more).toHaveLength(0);
       request.flush(null, { status: 500, statusText: 'Error' });
       expect(toast.showError).toHaveBeenLastCalledWith('Couldn’t update the grade');
+    });
+  });
+
+  describe('a score refused because the grade was published meanwhile', () => {
+    it('says so in English, asks for the reason and saves again', async () => {
+      await switchTo('en');
+      await render(StudentGradeForm, {}, {
+        data: { studentGrade: { id: 'sg1', gradeId: 'g1', score: 3, comments: '' }, metric: { minimum: 1, maximum: 5 }, published: false },
+      });
+      type(element().querySelector('input') as HTMLInputElement, '4');
+      await settle();
+      const form = element().querySelector('form') as HTMLFormElement;
+      form.dispatchEvent(new Event('submit'));
+      http
+        .expectOne('/api/v1/student-grades')
+        .flush({ message: 'Give the reason for the change' }, { status: 400, statusText: 'Bad Request' });
+      await settle({ '/api/v1/grades/g1': { published: true } });
+
+      expect(toast.showError).toHaveBeenLastCalledWith(
+        'A grade was published while you were typing. Save again and give the reason for the change.',
+      );
+      shows('Reason for the change');
+      inEnglish();
     });
   });
 

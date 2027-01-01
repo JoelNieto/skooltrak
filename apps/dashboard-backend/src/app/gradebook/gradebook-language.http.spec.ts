@@ -60,6 +60,9 @@ function newWorld() {
   return {
     metric: true,
     closed: false,
+    /** What others commit between the first reads and the transaction. */
+    gone: false,
+    rowGone: false,
     periods: [
       { id: 'T1', year: 2026, name: 'Trimestre 3', shortName: 'T3', startDate: new Date('2026-09-01'), endDate: new Date('2099-11-30'), schoolId: null },
       { id: 'T0', year: 2026, name: 'Trimestre 2', shortName: 'T2', startDate: new Date('2026-05-01'), endDate: new Date('2026-06-30'), schoolId: null },
@@ -101,6 +104,7 @@ const prisma: Row = {
         : null,
     findUniqueOrThrow: async () => ({
       id: 'C1',
+      schoolId: 's-1',
       name: 'Matemáticas 7°',
       organizationId: 'org-1',
       school: { id: 's-1', currentYear: 2026, timezone: 'America/Panama', gradeGraceDays: 5 },
@@ -152,17 +156,24 @@ const prisma: Row = {
           ],
   },
   studentGrade: {
-    findUnique: async ({ where }: Row) => {
+    findUnique: async ({ where, select }: Row) => {
+      // Read again once the column is held.
+      if (world.rowGone && !select?.gradeId) return null;
       const row = world.rows.find((r) => r['id'] === where.id);
       if (!row) return where.gradeId_studentId ? world.rows[0] : null;
       return { ...row, grade: world.grades.find((g) => g['id'] === row['gradeId']) };
     },
     findUniqueOrThrow: async () => world.rows[0],
     findMany: async () => world.rows,
-    upsert: async () => world.rows[0],
+    createMany: async () => ({ count: 0 }),
     update: async () => world.rows[0],
+    delete: async () => world.rows[0],
   },
-  $queryRaw: async () => [],
+  // `holdColumns` asks for the columns; the other raw queries only lock score rows.
+  $queryRaw: async (strings: TemplateStringsArray, ids?: Prisma.Sql) =>
+    strings[0].includes('FROM "grades"') && !world.gone
+      ? world.grades.filter((g) => ids?.values.includes(g['id']))
+      : [],
   $transaction: async (run: (tx: Row) => unknown) => run(prisma),
 };
 
@@ -284,6 +295,16 @@ describe('the gradebook and grades in the reader’s language (LOC-001-S15)', ()
       'Indica el motivo del cambio', 'Give the reason for the change'],
     ['a score in a closed period', closed, 'student-grades', send('PATCH', { id: 'SG1', score: 2 }), 409,
       'El periodo Trimestre 3 está cerrado', 'The period Trimestre 3 is closed'],
+    ['deleting a published score', none, 'student-grades/SG1', { method: 'DELETE' }, 409,
+      'Esta nota está publicada: no se puede eliminar. Cámbiala e indica el motivo',
+      'This score is published, so it can’t be deleted. Change it and give a reason'],
+    ['publishing a column removed meanwhile', () => (world.gone = true), 'gradebook/C1/publish',
+      send('POST', { gradeIds: ['G1'] }), 400,
+      'La calificación no pertenece a este curso y periodo', "The grade isn't part of this course and period"],
+    ['a score whose column was removed meanwhile', () => (world.gone = true), 'student-grades',
+      send('PATCH', { id: 'SG1', score: 2 }), 404, 'Calificación no encontrada', 'Grade not found'],
+    ['a score removed meanwhile', () => (world.rowGone = true), 'student-grades',
+      send('PATCH', { id: 'SG1', score: 2 }), 404, 'Calificación no encontrada', 'Grade not found'],
     ['an average without a course', none, 'student-grades/average?studentId=st-1', {}, 400,
       'Faltan el estudiante y el curso', 'A student and a course are required'],
   ];
@@ -356,6 +377,18 @@ describe('the gradebook and grades in the reader’s language (LOC-001-S15)', ()
     expect(
       await call('gradebook/C1/cells', language, save([cell({ gradeId: 'GP', updatedAt: LOADED.toISOString() })])),
     ).toMatchObject({ status: 400, body: { message: reason, cells: [{ gradeId: 'GP', studentId: 'st-1', reason }] } });
+  });
+
+  it.each([
+    [undefined, 'Hay valores inválidos; corrígelos antes de guardar', 'La calificación no pertenece a este curso y periodo'],
+    ['en', "Some values aren't valid. Fix them before saving", "The grade isn't part of this course and period"],
+  ])('@FR-LOC-001.9 says why a column removed during a save is refused (%s)', async (language, message, reason) => {
+    world.gone = true;
+
+    expect(await call('gradebook/C1/cells', language, save([cell()]))).toMatchObject({
+      status: 400,
+      body: { message, cells: [{ gradeId: 'G1', studentId: 'st-1', reason }] },
+    });
   });
 
   it.each([

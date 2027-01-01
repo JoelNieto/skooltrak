@@ -144,7 +144,7 @@ type Revision = {
 
 /** A failed save or publication. The API's text is in `language`; after a switch our own is shown. */
 interface Failure {
-  key: 'grid.saveFailed' | 'grid.publishFailed';
+  key: 'grid.saveFailed' | 'grid.publishFailed' | 'publishedWhileTyping';
   apiText?: string;
   reasons?: string[];
   language?: Language;
@@ -886,7 +886,7 @@ export default class GradebookGrid {
       this.history.reload();
       return true;
     } catch (error) {
-      this.handleSaveError(error, draft.key, language);
+      this.handleSaveError(error, draft.key, book, language);
       return false;
     }
   }
@@ -943,7 +943,7 @@ export default class GradebookGrid {
     if (view && view.changed + view.invalid > 0) event.preventDefault();
   }
 
-  private handleSaveError(error: unknown, key: string, language: Language): void {
+  private handleSaveError(error: unknown, key: string, sent: Gradebook, language: Language): void {
     const status = error instanceof HttpErrorResponse ? error.status : null;
     const body = error instanceof HttpErrorResponse ? (error.error as SaveRefusal | null) : null;
     // A 409 with `cells` is another person's change; without them it says why itself (a closed period).
@@ -964,6 +964,16 @@ export default class GradebookGrid {
       this.saveState.set({ kind: 'conflict' });
       this.gradebook.reload();
       return;
+    }
+    if (status === 400 && body?.message) {
+      // Only the missing reason repeats the refusal's text on its cells: the API writes both in one language.
+      const drafts = new Set(sent.buckets.flatMap((b) => b.columns).filter((c) => !c.published).map((c) => c.id));
+      if (body.cells?.some((c) => c.reason === body.message && drafts.has(c.gradeId))) {
+        // The edits stay; with the book read again, the next save asks for the reason.
+        this.saveState.set({ kind: 'error', failure: { key: 'publishedWhileTyping' } });
+        this.gradebook.reload();
+        return;
+      }
     }
     const apiText = refusalText(error, '');
     const reasons = status === 400 ? [...new Set((body?.cells ?? []).flatMap((c) => c.reason ?? []))] : [];

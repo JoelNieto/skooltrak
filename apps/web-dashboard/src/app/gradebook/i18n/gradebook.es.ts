@@ -10,6 +10,8 @@ export const gradebookEs = {
   draft: 'Borrador',
   published: 'Publicada',
   comments: 'Comentarios',
+  /** BR-ASM-001.8: a save refused for lack of a reason, by a column the screen still had as a draft. */
+  publishedWhileTyping: 'Se publicó una calificación mientras escribías. Guarda de nuevo e indica el motivo del cambio.',
   page: {
     title: 'Libro de calificaciones',
     subtitle: 'Notas de tus cursos por periodo y grupo.',

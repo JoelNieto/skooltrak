@@ -11,6 +11,7 @@ export const gradebookEn: typeof gradebookEs = {
   draft: 'Draft',
   published: 'Published',
   comments: 'Comments',
+  publishedWhileTyping: 'A grade was published while you were typing. Save again and give the reason for the change.',
   page: {
     title: 'Gradebook',
     subtitle: 'Your courses’ grades by period and group.',

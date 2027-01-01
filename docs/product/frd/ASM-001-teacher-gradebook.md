@@ -86,12 +86,15 @@ When this ships, a teacher grades a whole column from the keyboard. They see eac
   - Each saved cell carries the `updatedAt` it was loaded with.
   - If any of those rows changed since, the whole save is refused with `409` and the cells concerned.
   - The UI keeps the teacher's values, shows *"Otra persona cambió estas notas; revisa antes de guardar"*, and reloads only those cells' saved values.
+  - What a save depends on (the column, its period and whether it is published) is read in the transaction that writes, with the column held: a save and a publishing of the same column wait for each other.
 - **BR-ASM-001.8**: **Revisions.**
   - Saving a change to a cell whose column is published writes one `StudentGradeRevision`, in the same transaction, with the previous and new value, the excused flag, the author, the time and a **required reason** *(decided 2026-11-19, Q5)*.
   - The reason must be 3–300 characters. A save that changes a published cell without one is refused with `400 Indica el motivo del cambio`.
   - In the UI, saving asks once for a reason covering every changed published cell. The side panel can set a different reason for a single cell.
   - Changes to draft columns write no revision.
+  - A column published while the teacher was typing counts as published: the save is refused for lack of a reason, the UI keeps the teacher's values, says the column was published, and the next save asks for the reason.
   - Revisions are never edited or deleted.
+  - A published score can't be deleted, by anyone: `409 Esta nota está publicada: no se puede eliminar. Cámbiala e indica el motivo` *(decided 2027-01-01)*. To leave it empty, change it with a reason.
 - **BR-ASM-001.9**: **Publishing** stamps `publishedAt` and the publisher, and is one-way from the gradebook. **Unpublishing is for admins only** *(decided 2026-11-19, Q6)*: a teacher setting `published: false` gets `403 Solo un administrador puede despublicar calificaciones`. Unpublishing clears `publishedAt`, writes no revisions and sends no notification.
 - **BR-ASM-001.10**: **Rows.**
   - A missing (`gradeId`, `studentId`) row is created on first save. The pair becomes unique, and duplicates are merged in the migration, keeping the most recently updated row.

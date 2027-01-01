@@ -73,6 +73,17 @@ function setup() {
   const published: string[] = [];
   const notified: string[] = [];
   let seq = 0;
+  /** What others commit between the service's first reads and its transaction. */
+  const meanwhile: { publish?: string[]; move?: Record<string, string>; remove?: string[] } = {};
+  /** The columns as they are once locked. */
+  const held = (ids: string[]) =>
+    grades
+      .filter((g) => ids.includes(g.id) && !meanwhile.remove?.includes(g.id))
+      .map((g) => ({
+        ...g,
+        periodId: meanwhile.move?.[g.id] ?? g.periodId,
+        published: g.published || published.includes(g.id) || !!meanwhile.publish?.includes(g.id),
+      }));
   const now = () => new Date(T0.getTime() + 60_000 * ++seq);
   const select = (r: Row) => ({ ...r });
   const prisma = {
@@ -93,6 +104,7 @@ function setup() {
         if (!c) throw new Error(`course ${where.id}`);
         return {
           organizationId: c.organizationId,
+          schoolId: c.schoolId,
           studyPlan: { gradeMetric: c.metric ? { minimum: d(1), maximum: d(5) } : null },
         };
       }),
@@ -173,7 +185,10 @@ function setup() {
         return { count: data.length };
       }),
     },
-    $queryRaw: jest.fn(async () => []),
+    // `holdColumns` asks for the grades; the other raw query only locks score rows.
+    $queryRaw: jest.fn(async (strings: TemplateStringsArray, ids?: Prisma.Sql) =>
+      strings[0].includes('FROM "grades"') ? held(ids?.values as string[]) : [],
+    ),
     // The bulk UPDATE: its VALUES list arrives as one joined Sql of (id, score, excused, setComment, comment).
     $executeRaw: jest.fn(async (_strings: TemplateStringsArray, values: Prisma.Sql) => {
       const flat = values.values as (string | number | boolean | null)[];
@@ -207,7 +222,7 @@ function setup() {
     { now: () => T0 },
     grades$ as never,
   );
-  return { prisma, service, rows: () => rows, revisions: () => revisions, published, notified };
+  return { prisma, service, rows: () => rows, revisions: () => revisions, published, notified, meanwhile };
 }
 
 const teacher = { userId: 'u-teacher', organizationId: 'org-1', role: 'TEACHER' } as never;
@@ -390,6 +405,55 @@ describe('GradebookService.saveCells, published columns (ASM-001-S04)', () => {
     expect(cells[0].comment).toBe('Buen trabajo');
     expect(rows()[1].comments).toBe('Buen trabajo');
     expect(revisions()).toEqual([]);
+  });
+});
+
+describe('GradebookService.saveCells, what changes while it saves (BR-ASM-001.7)', () => {
+  const draft = { periodId: 'T1', cells: [cell('G-draft', 'S-ana', 5, T0.toISOString())] };
+
+  it('asks for the reason when the column was published meanwhile @BR-ASM-001.8', async () => {
+    const { service, rows, revisions, meanwhile } = setup();
+    meanwhile.publish = ['G-draft'];
+    const error = await refusal(service.saveCells(teacher, 'C1', draft));
+    expect(error.getResponse()).toMatchObject({ message: errorText('grades.reasonRequired') });
+    expect(rows()[0].score?.toNumber()).toBe(3);
+
+    await service.saveCells(teacher, 'C1', { ...draft, reason: 'Error de transcripción' });
+    expect(revisions()).toEqual([expect.objectContaining({ studentGradeId: 'sg-ana', previousScore: 3, score: 5 })]);
+  });
+
+  it.each([
+    ['removed', { remove: ['G-draft'] }],
+    ['moved to another period', { move: { 'G-draft': 'T2' } }],
+  ])('refuses a column %s meanwhile', async (_what, change) => {
+    const { service, rows, meanwhile } = setup();
+    Object.assign(meanwhile, change);
+    const error = await refusal(service.saveCells(teacher, 'C1', draft));
+    // As sent: the body's symbol keys, which translate it, don't reach the response.
+    expect(JSON.parse(JSON.stringify(error.getResponse()))).toEqual({
+      message: errorText('grades.cellsInvalid'),
+      cells: [{ gradeId: 'G-draft', studentId: 'S-ana', reason: errorText('grades.columnInvalid') }],
+    });
+    expect(rows()[0].score?.toNumber()).toBe(3);
+  });
+
+  it('refuses when the period was closed meanwhile @BR-ASM-002.3', async () => {
+    const { service, rows, prisma } = setup();
+    const hold = prisma.$queryRaw.getMockImplementation() as (typeof prisma)['$queryRaw'];
+    prisma.$queryRaw.mockImplementationOnce(async (...args) => {
+      closedPeriods.add('T1');
+      return hold(...args);
+    });
+    await expect(service.saveCells(teacher, 'C1', draft)).rejects.toThrow(errorText('grades.periodClosed', { period: 'Trimestre 3' }));
+    expect(rows()[0].score?.toNumber()).toBe(3);
+  });
+
+  it('leaves a column published meanwhile out of a publishing and its notifications', async () => {
+    const { service, published, notified, meanwhile } = setup();
+    meanwhile.publish = ['G-draft'];
+    await expect(service.publish(teacher, 'C1', ['G-draft'])).resolves.toEqual({ gradeIds: [] });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect([published, notified]).toEqual([[], []]);
   });
 });
 

@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { emailsTo } from '../support/emails';
 import { data, E2E_PASSWORD } from '../support/fixtures';
+import { removeColumns } from '../support/grades';
 
 /**
  * LOC-001-S08: the email of a published grade in each guardian's language.
@@ -20,14 +21,13 @@ async function bearerFor(request: APIRequestContext, email: string): Promise<Bea
 }
 
 let gradeId: string | undefined;
-let teacher: Bearer;
 
 test.afterAll(async ({ request }) => {
-  if (gradeId) await request.delete(`/api/v1/grades/${gradeId}`, { headers: teacher });
+  await removeColumns(request, [gradeId], { admin: data.gradeEmails.admin.email });
 });
 
 test('a published grade reaches each guardian in their own language @FR-LOC-001.11 @BR-LOC-001.4', async ({ request }) => {
-  teacher = await bearerFor(request, fx.teacher.email);
+  const teacher = await bearerFor(request, fx.teacher.email);
   const list = (await (
     await request.get('/api/v1/courses', { headers: teacher, params: { search: fx.course.name, pageSize: 10 } })
   ).json()) as { data: { id: string; name: string }[] };

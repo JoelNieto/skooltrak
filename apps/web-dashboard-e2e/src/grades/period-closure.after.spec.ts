@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { removeColumns } from '../support/grades';
 
 /**
  * ASM-002-S02: admins close and reopen a period.
@@ -115,7 +116,7 @@ test.describe('Close and reopen a period', () => {
   test.afterAll(async ({ request }) => {
     await request.post(reopenUrl(periodId), { headers: admin, data: { reason: 'Restablecer datos de prueba' } });
     await setGraceDays(request, 5);
-    if (columnId) await request.delete(`/api/v1/grades/${columnId}`, { headers: admin });
+    await removeColumns(request, [columnId]);
   });
 
   test.describe('admin UI', () => {

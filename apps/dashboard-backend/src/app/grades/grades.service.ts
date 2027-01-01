@@ -1,11 +1,13 @@
-import { resolveLanguage, sendGradePublishedEmail } from '@/auth';
+import { type AuthUserContext, resolveLanguage, sendGradePublishedEmail } from '@/auth';
 import { apiError } from '@/auth/errors';
 import { buildAppLink, courseAverage } from '@/shared';
 import { errorSummary } from '../error-summary';
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
+import { holdColumns } from './hold-columns';
 import { alertInBackground } from './homeroom-alerts';
 import { enrolledIn } from '../courses/course-roster';
+import { assertPeriodWritable } from '../periods/period-state';
 import { PrismaService } from '../prisma.service';
 import { CreateGradeInput } from './dto/create-grade.input';
 import { UpdateGradeInput } from './dto/update-grade.input';
@@ -246,8 +248,17 @@ export class GradesService {
     }
   }
 
-  remove(id: string) {
-    return this.prisma.grade.delete({ where: { id } });
+  /** A published column is never deleted, by anyone: an admin unpublishes it first (BR-ASM-001.9). */
+  remove(id: string, user: AuthUserContext | undefined) {
+    return this.prisma.$transaction(async (tx) => {
+      // Held and read again: it, or its period, may have changed since the controller read them.
+      const [column] = await holdColumns(tx, [id], 'publish');
+      if (!column) throw new NotFoundException(apiError('family.gradeNotFound'));
+      const { schoolId } = await tx.course.findUniqueOrThrow({ where: { id: column.courseId }, select: { schoolId: true } });
+      await assertPeriodWritable(tx, user, column.periodId, schoolId);
+      if (column.published) throw new ConflictException(apiError('grades.publishedNotDeletable'));
+      return tx.grade.delete({ where: { id } });
+    });
   }
 }
 

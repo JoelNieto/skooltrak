@@ -74,6 +74,8 @@ export const data = {
   gradeEmails: {
     organization: 'Grade Mail Academy E2E',
     school: 'Grade Mail School E2E',
+    /** Only to unpublish and delete the spec's column. */
+    admin: { email: 'grade.mail.admin.e2e@skooltrak.test', firstName: 'Greta', lastName: 'Registrar' },
     teacher: { email: 'grade.mail.teacher.e2e@skooltrak.test', firstName: 'Gary', lastName: 'Grader' },
     course: { name: 'Historia Correos E2E', code: 'GMAIL1' },
     student: { firstName: 'Mila', lastName: 'Correo' },

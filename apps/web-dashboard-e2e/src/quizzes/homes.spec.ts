@@ -26,10 +26,10 @@ const TEXTS = {
     courseColumn: 'Curso',
     search: 'Buscar por título',
     pending: 'Pendientes',
-    toGrade: /Calificar 2 respuestas/,
-    waiting: '2 por calificar',
-    scheduleOne: /Programar 1 quiz Sin horario/,
-    one: 'Programar 1 quiz',
+    gradeAnswers: /Calificar 2 respuestas/,
+    toGrade: '2 por calificar',
+    scheduleOne: 'Programar 1 quiz',
+    unscheduled: /Programar 1 quiz Sin horario/,
     scheduleTwo: /Programar 2 quizzes/,
   },
   en: {
@@ -48,10 +48,10 @@ const TEXTS = {
     courseColumn: 'Course',
     search: 'Search by title',
     pending: 'To do',
-    toGrade: /Grade 2 answers/,
-    waiting: '2 to grade',
-    scheduleOne: /Schedule 1 quiz Not scheduled/,
-    one: 'Schedule 1 quiz',
+    gradeAnswers: /Grade 2 answers/,
+    toGrade: '2 to grade',
+    scheduleOne: 'Schedule 1 quiz',
+    unscheduled: /Schedule 1 quiz Not scheduled/,
     scheduleTwo: /Schedule 2 quizzes/,
   },
 } as const;
@@ -62,8 +62,6 @@ const DAY = 24 * 60 * 60_000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY - 5 * 60 * 60_000).toISOString().slice(0, 16);
 
 const FAR = '2099-01-12T09:00';
-
-const pending = (page: Page, language: Language) => page.getByRole('region', { name: TEXTS[language].pending });
 
 const groupOf = async (request: APIRequestContext, school: School, quizId: string) => {
   const headers = await headersOf(request, school.teacher);
@@ -201,11 +199,11 @@ for (const language of ['es', 'en'] as const) {
 
         await signIn(page, request, made.teacher);
         await page.goto('/home');
-        const list = pending(page, language);
-        const toGrade = list.getByRole('link', { name: t.toGrade });
-        const toSchedule = list.getByRole('link', { name: t.scheduleOne });
-        await expect(toGrade).toContainText(t.waiting);
-        await expect(list.getByRole('link').last()).toContainText(t.one);
+        const list = page.getByRole('region', { name: t.pending });
+        const toGrade = list.getByRole('link', { name: t.gradeAnswers });
+        const toSchedule = list.getByRole('link', { name: t.unscheduled });
+        await expect(toGrade).toContainText(t.toGrade);
+        await expect(list.getByRole('link').last()).toContainText(t.scheduleOne);
         if (phone) {
           await fits(page);
           await tappable(toGrade);

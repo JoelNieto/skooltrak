@@ -155,6 +155,12 @@ export const gradebookEs = {
       '¿Estás seguro de publicar esta calificación? Esta calificación se verá en el informe de calificaciones.',
     publishedToast: 'Calificación publicada correctamente',
     publishFailed: 'Error al publicar la calificación',
+    unpublish: 'Despublicar',
+    unpublishTitle: 'Despublicar calificación',
+    unpublishConfirm:
+      'Los estudiantes y sus familias dejarán de verla. No se les avisa, y podrás publicarla de nuevo.',
+    unpublishedToast: 'Calificación despublicada',
+    unpublishFailed: 'Error al despublicar la calificación',
     editTitle: 'Editar calificación',
     deleteTitle: 'Eliminar calificación',
     deleteConfirm: '¿Estás seguro de eliminar esta calificación?',

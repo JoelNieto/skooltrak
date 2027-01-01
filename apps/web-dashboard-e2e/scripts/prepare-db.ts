@@ -1202,7 +1202,7 @@ async function seedGradeEmailOrganization(
 
   const account = async (
     person: { email: string; firstName: string; lastName: string },
-    role: 'TEACHER' | 'PARENT',
+    role: 'TEACHER' | 'PARENT' | 'ORG_ADMIN',
     language?: 'es',
   ) => {
     const user = await prisma.user.create({
@@ -1220,10 +1220,11 @@ async function seedGradeEmailOrganization(
     await prisma.account.create({
       data: { id: randomUUID(), accountId: user.id, providerId: 'credential', userId: user.id, password: passwordHash },
     });
-    await prisma.member.create({ data: { id: randomUUID(), organizationId, userId: user.id, role: 'member' } });
+    await prisma.member.create({ data: { id: randomUUID(), organizationId, userId: user.id, role: role === 'ORG_ADMIN' ? 'owner' : 'member' } });
     return user.id;
   };
 
+  await account(fx.admin, 'ORG_ADMIN');
   const teacher = await prisma.teacher.create({
     data: {
       userId: await account(fx.teacher, 'TEACHER'),

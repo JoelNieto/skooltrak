@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { removeColumns } from '../support/grades';
 
 /**
  * ACA-001-S10: work linked to a published grade reads "Calificada · {score}", or "Exenta" when the
@@ -75,7 +76,7 @@ test.describe('Graded work status @FR-ACA-001.17 @BR-ACA-001.6', () => {
   });
 
   test.afterAll(async ({ request }) => {
-    for (const id of columns) await request.delete(`/api/v1/grades/${id}`, { headers: teacher });
+    await removeColumns(request, columns);
   });
 
   test("the student's home shows Calificada · 4.0 and Exenta", async ({ browser }) => {

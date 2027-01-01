@@ -455,7 +455,7 @@ describe('ASM-002-S01 — every teacher write path is locked in a period in revi
     await gradesCtrl.remove(ADMIN as never, 'GR-rev');
     expect(gradesService.create).toHaveBeenCalled();
     expect(gradesService.update).toHaveBeenCalled();
-    expect(gradesService.remove).toHaveBeenCalled();
+    expect(gradesService.remove).toHaveBeenCalledWith('GR-rev', ADMIN.user);
     expect(studentGradesService.update).toHaveBeenCalled();
     expect(studentGradesService.remove).toHaveBeenCalledWith('SG-rev', ADMIN.user);
   });

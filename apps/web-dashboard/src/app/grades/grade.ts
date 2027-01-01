@@ -17,6 +17,7 @@ import {
   Toast,
   UiTable,
   UiRowActions,
+  UiRowAction,
 } from '#/ui';
 import { NgClass } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
@@ -101,11 +102,13 @@ type GradeDetail = {
             <div class="flex flex-wrap justify-between items-center gap-2">
               <h1 class="text-xl font-semibold">{{ grade.title }}</h1>
               <div class="flex items-center gap-2" data-testid="grade-header">
-                <ui-row-actions
-                  [actions]="[{ id: 'delete', label: t('grade.delete'), icon: 'trash-2', tone: 'danger' }]"
-                  [triggerText]="t('grade.moreActions')"
-                  (action)="deleteGrade()"
-                />
+                @if (actions().length) {
+                  <ui-row-actions
+                    [actions]="actions()"
+                    [triggerText]="t('grade.moreActions')"
+                    (action)="$event === 'unpublish' ? unpublishGrade() : deleteGrade()"
+                  />
+                }
                 @if (grade.published) {
                   <span uiBadge tone="success">
                     <ui-icon name="circle-check" />
@@ -235,7 +238,7 @@ export default class Grade {
   public gradeResource = httpResource<GradeDetail>(() => `/api/v1/grades/${this.id()}/with-course`);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.area(GRADEBOOK_TEXTS);
-  /** A publication or a deletion on its way: asked once. */
+  /** A publication, its undoing or a deletion on its way: asked once. */
   protected readonly busy = signal(false);
 
   /** Stays while the grade is asked for again, and if that fails. */
@@ -253,6 +256,16 @@ export default class Grade {
   );
 
   public metric = computed(() => this.loadedGrade()?.course?.studyPlan?.gradeMetric);
+
+  /** A published grade isn't deleted: an admin unpublishes it first (ASM-001 BR .9). */
+  protected readonly actions = computed<UiRowAction[]>(() => {
+    if (!this.loadedGrade()?.published) {
+      return [{ id: 'delete', label: this.t('grade.delete'), icon: 'trash-2', tone: 'danger' }];
+    }
+    // The roles the API takes as admins; `Auth.isAdmin` leaves SYSADMIN out.
+    const admin = this.auth.isAdmin() || this.auth.role() === 'SYSADMIN';
+    return admin ? [{ id: 'unpublish', label: this.t('grade.unpublish'), icon: 'eye-off' }] : [];
+  });
 
   /** Groups student grades by class group, with "Sin grupo" last. */
   public studentGradesByClassGroup = computed(() => {
@@ -315,6 +328,36 @@ export default class Grade {
       });
   }
 
+  unpublishGrade() {
+    if (this.busy()) return;
+    this.#confirmation
+      .confirm({
+        title: this.t('grade.unpublishTitle'),
+        message: this.t('grade.unpublishConfirm'),
+      })
+      .pipe(
+        filter((result) => result),
+        switchMap(() => {
+          this.busy.set(true);
+          return this.#http.patch('/api/v1/grades', {
+            id: this.loadedGrade()?.id ?? '',
+            published: false,
+          });
+        }),
+      )
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.gradeResource.reload();
+          this.#toast.showSuccess(this.t('grade.unpublishedToast'));
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.#toast.showError(refusalText(error, this.t('grade.unpublishFailed')));
+        },
+      });
+  }
+
   editGradeItem(studentGrade?: { id?: string; student?: unknown; score?: number | null; comments?: string | null }) {
     if (!studentGrade) return;
     this.#modal
@@ -354,6 +397,8 @@ export default class Grade {
         error: (error: unknown) => {
           this.busy.set(false);
           this.#toast.showError(refusalText(error, this.t('grade.deleteFailed')));
+          // Published meanwhile, for one: show it as it is now.
+          if ((error as HttpErrorResponse).status === 409) this.gradeResource.reload();
         },
       });
   }

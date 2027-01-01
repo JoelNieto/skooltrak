@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { data, E2E_PASSWORD, personas, storageStatePath } from '../support/fixtures';
+import { removeColumns } from '../support/grades';
 
 /**
  * ASM-001-S08: a published score below the pass mark alerts the homeroom teacher of the student's
@@ -90,7 +91,7 @@ test.describe('Homeroom alert @FR-ASM-001.14 @BR-ASM-001.12', () => {
 
   test.afterAll(async ({ request }) => {
     if (groupId) await request.patch('/api/v1/class-groups', { headers: admin, data: { id: groupId, teacherId: null } });
-    if (gradeId) await request.delete(`/api/v1/grades/${gradeId}`, { headers: teacher });
+    await removeColumns(request, [gradeId]);
     await request.patch('/api/v1/notifications/read', { headers: homeroom });
   });
 

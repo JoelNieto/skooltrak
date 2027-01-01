@@ -28,6 +28,9 @@ import { toFetchQueryRecord } from '../core/fetch-query-params';
 import { PaginatedResponse } from '../core/pagination-meta';
 import CourseFileUploadForm from './course-file-upload-form';
 import { fileSize } from '../core/formatting';
+import { I18n } from '../core/i18n/i18n';
+import { refusalText } from '../gradebook/refusal-text';
+import { COURSE_TEXTS } from './i18n/course.texts';
 
 type CourseFile = {
   id: string;
@@ -61,25 +64,25 @@ type CourseFile = {
   ],
   template: `
     <ui-table-panel>
-      <ui-table-toolbar label="Filtrar archivos">
-        <ui-table-search [query]="query" placeholder="Buscar por nombre" />
-        <ui-table-count [total]="total()" one="archivo" other="archivos" />
+      <ui-table-toolbar [label]="t('files.filter')">
+        <ui-table-search [query]="query" [placeholder]="t('files.search')" />
+        <ui-table-count [total]="total()" [one]="t('files.one')" [other]="t('files.many')" />
         @if (!readOnly()) {
           <button uiToolbarEnd uiButton variant="primary" size="sm" (click)="openUploadModal()">
             <ui-icon name="file-up" class="text-base" />
-            Subir archivos
+            {{ t('files.upload') }}
           </button>
         }
       </ui-table-toolbar>
       <table uiTable [(sort)]="query.sort" [attr.aria-busy]="filesResource.isLoading()">
         <thead>
           <tr>
-            <th uiSortHeader="name">Nombre</th>
-            <th uiSortHeader="mimeType">Tipo</th>
-            <th uiSortHeader="size" uiNum>Tamaño</th>
-            <th>Acceso</th>
-            <th uiSortHeader="updatedAt">Actualizado</th>
-            <th class="w-12"><span class="sr-only">Abrir</span></th>
+            <th uiSortHeader="name">{{ t('files.name') }}</th>
+            <th uiSortHeader="mimeType">{{ t('files.type') }}</th>
+            <th uiSortHeader="size" uiNum>{{ t('files.size') }}</th>
+            <th>{{ t('files.access') }}</th>
+            <th uiSortHeader="updatedAt">{{ t('files.updated') }}</th>
+            <th class="w-12"><span class="sr-only">{{ t('files.openHeading') }}</span></th>
           </tr>
         </thead>
         @switch (filesList.phase()) {
@@ -101,7 +104,7 @@ type CourseFile = {
                   <td>
                     @if (file.access) {
                       <span uiStatus [tone]="file.access === 'EDIT' ? 'success' : 'info'">
-                        {{ file.access === 'EDIT' ? 'Editar' : 'Ver' }}
+                        {{ file.access === 'EDIT' ? t('files.edit') : t('files.view') }}
                       </span>
                     } @else {
                       <span class="text-ink-muted">-</span>
@@ -118,7 +121,7 @@ type CourseFile = {
                         size="sm"
                         iconOnly
                         type="button"
-                        [attr.aria-label]="'Abrir ' + file.name"
+                        [attr.aria-label]="t('files.openFile', { name: file.name })"
                         (click)="openFile(file.id)"
                       >
                         <ui-icon name="external-link" class="text-base" />
@@ -130,9 +133,9 @@ type CourseFile = {
                 @if (query.filtered()) {
                   <tr uiTableNoResults [columns]="6" (clear)="query.clear()"></tr>
                 } @else {
-                  <tr uiTableEmpty [columns]="6" icon="folder-open" title="Aún no hay archivos en este curso">
+                  <tr uiTableEmpty [columns]="6" icon="folder-open" [title]="t('files.empty')">
                     @if (!readOnly()) {
-                      <button uiButton size="sm" (click)="openUploadModal()">Subir archivos</button>
+                      <button uiButton size="sm" (click)="openUploadModal()">{{ t('files.upload') }}</button>
                     }
                   </tr>
                 }
@@ -150,6 +153,7 @@ export default class CourseFiles {
   #http = inject(HttpClient);
   #modal = inject(Modal);
   #toast = inject(Toast);
+  protected readonly t = inject(I18n).area(COURSE_TEXTS);
   public courseId = input.required<string>();
   /** A homeroom teacher's read-only view (BR-ACA-001.16): no uploads. */
   public readOnly = input(false);
@@ -173,8 +177,8 @@ export default class CourseFiles {
           window.open(url, '_blank');
         }
       },
-      error: () => {
-        this.#toast.showError('Error al abrir el archivo');
+      error: (error: unknown) => {
+        this.#toast.showError(refusalText(error, this.t('files.openFailed')));
       },
     });
   }
@@ -182,7 +186,7 @@ export default class CourseFiles {
   openUploadModal() {
     this.#modal
       .open(CourseFileUploadForm, {
-        title: 'Subir archivo',
+        title: () => this.t('upload.title'),
         size: 'small',
         data: { courseId: this.courseId() },
       })

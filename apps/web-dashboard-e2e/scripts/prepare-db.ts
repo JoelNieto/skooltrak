@@ -2140,6 +2140,21 @@ async function seedEnglishGradebook(
     },
   });
   await prisma.assignmentKeySequence.create({ data: { schoolId, prefix: 'BOTV', last: 1 } });
+  // LOC-001-S16: the course page's Files and Channels tabs.
+  await prisma.file.create({
+    data: {
+      organizationId,
+      ownerId: teacherUserId,
+      name: fx.file,
+      mimeType: 'application/pdf',
+      size: 2048,
+      storageKey: `e2e/${course.id}/guia.pdf`,
+      sharesCourses: { create: { courseId: course.id, permission: 'VIEW' } },
+    },
+  });
+  await prisma.channel.create({
+    data: { organizationId, scope: 'COURSE', schoolId, courseId: course.id, name: fx.channel, createdById: teacherUserId },
+  });
   const parentUserId = await account(fx.guardian);
   await prisma.directConversation.create({
     data: {

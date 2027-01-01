@@ -1,7 +1,8 @@
 import { AuthenticatedRequest, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { GradeAccessService, MOVE_DENIED } from '../grades/grade-access.service';
+import { GradeAccessService } from '../grades/grade-access.service';
 import { CreateGradeBucketInput } from './dto/create-grade-bucket.input';
 import { UpdateGradeBucketInput } from './dto/update-grade-bucket.input';
 import { GradeBucketsService } from './grade-buckets.service';
@@ -51,7 +52,7 @@ export class GradeBucketsController {
     const bucket = await this.access.bucketRef(updateGradeBucketInput.id);
     await this.access.assertCanWriteCourse(req.user, bucket.courseId);
     if (updateGradeBucketInput.courseId && updateGradeBucketInput.courseId !== bucket.courseId) {
-      throw new BadRequestException(MOVE_DENIED);
+      throw new BadRequestException(apiError('grades.moveDenied'));
     }
     return this.gradeBucketsService.update(bucket.id, updateGradeBucketInput);
   }

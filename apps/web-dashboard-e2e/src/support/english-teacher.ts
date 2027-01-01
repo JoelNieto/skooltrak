@@ -17,6 +17,8 @@ const WRITTEN = [
   fx.room,
   fx.assignment.title,
   fx.familyMessage,
+  fx.file,
+  fx.channel,
   ...fx.students.flatMap((student) => [`${student.firstName} ${student.lastName}`]),
   `${fx.guardian.firstName} ${fx.guardian.lastName}`,
   'Skooltrak',

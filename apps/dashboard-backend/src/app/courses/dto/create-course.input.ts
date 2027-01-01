@@ -1,5 +1,6 @@
 import { COURSE_COLOR_KEYS } from '@/shared';
 import { CourseColor, Prisma } from '@generated/prisma';
+import { validationMessage } from '@/auth/errors';
 import { IsIn, IsOptional } from 'class-validator';
 
 export class CreateCourseInput implements Prisma.CourseUncheckedCreateInput {
@@ -21,6 +22,6 @@ export class CreateCourseInput implements Prisma.CourseUncheckedCreateInput {
 
   /** One of the 8 color tags (ACA-001 BR .11); null clears it back to the derived default. */
   @IsOptional()
-  @IsIn(COURSE_COLOR_KEYS, { message: 'Color de curso inválido' })
+  @IsIn(COURSE_COLOR_KEYS, validationMessage('courses.colorInvalid'))
   color?: CourseColor | null;
 }

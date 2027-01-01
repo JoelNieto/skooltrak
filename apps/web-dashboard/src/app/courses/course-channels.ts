@@ -1,4 +1,5 @@
 import type { ChannelSummary, LanguageFormats } from '@/shared';
+import type { CourseT } from './i18n/course.texts';
 
 /**
  * Who is looking: a member's audience type decides whether they may reply (BR-ACA-001.18); a manager
@@ -6,19 +7,22 @@ import type { ChannelSummary, LanguageFormats } from '@/shared';
  */
 export type ChannelViewer = 'STUDENT' | 'PARENT' | 'MANAGER';
 
+/** BR-ACA-001.18; an assignment's Q&A channel is `closed`, `closes` or `assignment` (no closing date). */
+export type ChannelKind = 'announcements' | 'conversation' | 'questions' | 'closed' | 'closes' | 'assignment';
+
 export interface CourseChannel extends ChannelSummary {
   /** BR-ACA-001.18, from the viewer's side. */
-  kind: string;
+  kind: ChannelKind;
 }
 
 /**
  * BR-ACA-001.18: "Solo anuncios", "Conversación del curso" or "Preguntas al docente". An assignment's
  * Q&A channel (FR-ACA-001.29) says when it closes instead: "Cierra el 4 dic 2026" or "Preguntas cerradas".
  */
-export function channelKind(channel: ChannelSummary, viewer: ChannelViewer, formats: LanguageFormats): string {
+export function channelKind(channel: ChannelSummary, viewer: ChannelViewer): ChannelKind {
   if (channel.scope === 'ASSIGNMENT') {
-    if (channel.archived) return 'Preguntas cerradas';
-    return channel.closesAt ? `Cierra el ${formats.date(channel.closesAt)}` : 'Preguntas de la asignación';
+    if (channel.archived) return 'closed';
+    return channel.closesAt ? 'closes' : 'assignment';
   }
   const canReply =
     viewer === 'STUDENT'
@@ -26,8 +30,15 @@ export function channelKind(channel: ChannelSummary, viewer: ChannelViewer, form
       : viewer === 'PARENT'
         ? channel.parentsCanReply
         : channel.studentsCanReply || channel.parentsCanReply;
-  if (!canReply) return 'Solo anuncios';
-  return channel.replyVisibility === 'PUBLIC' ? 'Conversación del curso' : 'Preguntas al docente';
+  if (!canReply) return 'announcements';
+  return channel.replyVisibility === 'PUBLIC' ? 'conversation' : 'questions';
+}
+
+/** The kind in the reader's words. */
+export function channelKindText(channel: CourseChannel, t: CourseT, formats: LanguageFormats): string {
+  return channel.kind === 'closes'
+    ? t('channel.closes', { date: formats.date(channel.closesAt as string) })
+    : t(`channel.${channel.kind}`);
 }
 
 /**
@@ -39,12 +50,11 @@ export function courseChannels(
   list: readonly ChannelSummary[],
   courseId: string,
   viewer: ChannelViewer,
-  formats: LanguageFormats,
 ): CourseChannel[] {
   return list
     .filter((c) => (c.scope === 'COURSE' || c.scope === 'ASSIGNMENT') && c.courseId === courseId)
     .sort((a, b) => Number(a.archived) - Number(b.archived) || (b.lastPostAt ?? '').localeCompare(a.lastPostAt ?? ''))
-    .map((c) => ({ ...c, kind: channelKind(c, viewer, formats) }));
+    .map((c) => ({ ...c, kind: channelKind(c, viewer) }));
 }
 
 /** FR-ACA-001.28: replies waiting for a manager across the course's open channels (BR-COM-003.12). */
@@ -64,8 +74,8 @@ export function groupChannels(channels: readonly CourseChannel[]): {
 }
 
 /** FR-ACA-001.21: "1 nuevo" / "3 nuevos". */
-export function newCount(n: number): string {
-  return n === 1 ? '1 nuevo' : `${n} nuevos`;
+export function newCount(n: number, t: CourseT): string {
+  return n === 1 ? t('channel.oneNew') : t('channel.manyNew', { count: n });
 }
 
 /**
@@ -92,7 +102,7 @@ export function askChannel(channels: readonly CourseChannel[]): CourseChannel | 
   // An assignment's Q&A channel is for that assignment, not the course's general questions.
   const open = channels.filter((c) => !c.archived && c.scope === 'COURSE');
   return (
-    open.find((c) => c.kind === 'Conversación del curso') ?? open.find((c) => c.kind === 'Preguntas al docente') ?? null
+    open.find((c) => c.kind === 'conversation') ?? open.find((c) => c.kind === 'questions') ?? null
   );
 }
 
@@ -118,9 +128,11 @@ export interface ChannelAssignment {
  * FR-ACA-001.29: "Entrega: 4 dic 2026" for one date, else one per group, soonest first:
  * "Entregas: 7°A 1 dic 2026 · 7°B 4 dic 2026". No dates: "Sin fecha de entrega".
  */
-export function assignmentDueText(dates: ChannelAssignment['dates'], formats: LanguageFormats): string {
-  if (!dates.length) return 'Sin fecha de entrega';
+export function assignmentDueText(dates: ChannelAssignment['dates'], formats: LanguageFormats, t: CourseT): string {
+  if (!dates.length) return t('channel.noDueDate');
   const sorted = [...dates].sort((a, b) => a.date.localeCompare(b.date));
-  if (sorted.length === 1) return `Entrega: ${formats.date(sorted[0].date)}`;
-  return `Entregas: ${sorted.map((d) => `${d.classGroup?.name ?? '—'} ${formats.date(d.date)}`).join(' · ')}`;
+  if (sorted.length === 1) return t('channel.oneDue', { date: formats.date(sorted[0].date) });
+  return t('channel.manyDue', {
+    dates: sorted.map((d) => `${d.classGroup?.name ?? '—'} ${formats.date(d.date)}`).join(' · '),
+  });
 }

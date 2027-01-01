@@ -48,14 +48,14 @@ test.describe('Admin course filters', () => {
     await expect(page.getByText(`Grado: ${OTHER_GRADE}`, { exact: true })).toBeVisible();
 
     await openMenu(page);
-    const plans = menu(page).getByLabel('Plan de estudios').locator('option');
+    const plans = menu(page).getByLabel('Plan de estudio').locator('option');
     await expect(plans).toHaveText(['Todos los planes', data.courseFilters.studyPlan]);
   });
 
   test('changing the grade clears a plan of another grade @FR-ACA-002.1', async ({ page }) => {
     await openMenu(page);
     await menu(page).getByLabel('Grado').selectOption({ label: GRADE });
-    await menu(page).getByLabel('Plan de estudios').selectOption({ label: data.studyPlans.seventh });
+    await menu(page).getByLabel('Plan de estudio').selectOption({ label: data.studyPlans.seventh });
     await closeMenu(page);
     await expect(page.getByText(`Plan: ${data.studyPlans.seventh}`, { exact: true })).toBeVisible();
     await expect(row(page, MATH)).toBeVisible();

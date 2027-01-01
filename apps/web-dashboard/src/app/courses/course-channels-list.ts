@@ -1,7 +1,9 @@
-import { Alert, Badge, Button, EmptyState, Icon, Skeleton, TimeAgoPipe } from '#/ui';
+import { Alert, Badge, Button, EmptyState, Formats, Icon, Skeleton, TimeAgoPipe } from '#/ui';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input, output } from '@angular/core';
-import { CourseChannel, groupChannels, newCount } from './course-channels';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { I18n } from '../core/i18n/i18n';
+import { channelKindText, CourseChannel, groupChannels, newCount } from './course-channels';
+import { COURSE_TEXTS } from './i18n/course.texts';
 
 /**
  * A course's channels for students and parents (ACA-001 FR .21): name and kind, the latest post and
@@ -15,8 +17,8 @@ import { CourseChannel, groupChannels, newCount } from './course-channels';
   template: `
     @if (error()) {
       <div uiAlert tone="danger" role="alert">
-        <span>No se pudieron cargar los canales del curso.</span>
-        <button uiButton variant="ghost" size="sm" type="button" (click)="retry.emit()">Reintentar</button>
+        <span>{{ t('channel.loadFailed') }}</span>
+        <button uiButton variant="ghost" size="sm" type="button" (click)="retry.emit()">{{ t('retry') }}</button>
       </div>
     } @else if (loading()) {
       <div class="flex flex-col gap-3" aria-busy="true">
@@ -26,7 +28,7 @@ import { CourseChannel, groupChannels, newCount } from './course-channels';
       </div>
     } @else if (shown().length) {
       @if (compact()) {
-        <ul class="flex flex-col" aria-label="Canales del curso">
+        <ul class="flex flex-col" [attr.aria-label]="t('channel.list')">
           @for (channel of shown(); track channel.id) {
             <li class="border-t border-line first:border-t-0">
               <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: channel }" />
@@ -35,7 +37,7 @@ import { CourseChannel, groupChannels, newCount } from './course-channels';
         </ul>
       } @else {
         @if (groups().course.length) {
-          <ul class="flex flex-col" aria-label="Canales del curso">
+          <ul class="flex flex-col" [attr.aria-label]="t('channel.list')">
             @for (channel of groups().course; track channel.id) {
               <li class="border-t border-line first:border-t-0">
                 <ng-container *ngTemplateOutlet="rowTpl; context: { $implicit: channel }" />
@@ -49,7 +51,7 @@ import { CourseChannel, groupChannels, newCount } from './course-channels';
             id="assignment-channels"
             class="mt-4 mb-1 px-2 text-xs font-semibold text-ink-muted"
           >
-            Preguntas por asignación
+            {{ t('channel.byAssignment') }}
           </h3>
           <ul class="flex flex-col" aria-labelledby="assignment-channels">
             @for (channel of groups().assignments; track channel.id) {
@@ -72,7 +74,7 @@ import { CourseChannel, groupChannels, newCount } from './course-channels';
             [name]="
               channel.scope === 'ASSIGNMENT'
                 ? 'clipboard-list'
-                : channel.kind === 'Solo anuncios'
+                : channel.kind === 'announcements'
                   ? 'megaphone'
                   : 'message-circle'
             "
@@ -85,14 +87,14 @@ import { CourseChannel, groupChannels, newCount } from './course-channels';
                 <span class="shrink-0 text-xs text-ink-muted">{{ channel.lastPostAt | timeAgo }}</span>
               }
             </span>
-            <span class="block text-xs text-ink-muted">{{ channel.kind }}</span>
+            <span class="block text-xs text-ink-muted">{{ kindText(channel) }}</span>
             <span class="flex items-center justify-between gap-2">
-              <span class="truncate text-sm text-ink">{{ channel.lastPostPreview ?? 'Sin publicaciones' }}</span>
+              <span class="truncate text-sm text-ink">{{ channel.lastPostPreview ?? t('channel.noPosts') }}</span>
               @if (channel.archived) {
-                <span uiBadge size="sm">Archivado</span>
+                <span uiBadge size="sm">{{ t('channel.archived') }}</span>
               } @else if (channel.toAnswer) {
                 <!-- FR-ACA-001.28: managers see what waits for them (members always get 0). -->
-                <span uiBadge tone="new" size="sm">{{ channel.toAnswer }} por responder</span>
+                <span uiBadge tone="new" size="sm">{{ t('channel.toAnswer', { count: channel.toAnswer }) }}</span>
               } @else if (channel.unread) {
                 <span uiBadge tone="new" size="sm">{{ count(channel.unread) }}</span>
               }
@@ -102,21 +104,23 @@ import { CourseChannel, groupChannels, newCount } from './course-channels';
       </ng-template>
     } @else if (!compact()) {
       <lib-empty-state
-        title="Este curso aún no tiene canales"
-        [description]="emptyDescription()"
+        [title]="t('channel.none')"
+        [description]="emptyDescription() ?? t('channel.emptyMember')"
         icon="message-circle"
       />
     }
   `,
 })
 export class CourseChannelsList {
+  protected readonly formats = inject(Formats);
+  protected readonly t = inject(I18n).area(COURSE_TEXTS);
   readonly channels = input<CourseChannel[]>([]);
   readonly loading = input(false);
   readonly error = input(false);
   /** The Resumen card (FR .22). */
   readonly compact = input(false);
   /** Students and parents wait for a teacher; managers create the first one (FR .27). */
-  readonly emptyDescription = input('Cuando tu docente cree un canal para el curso, aparecerá aquí.');
+  readonly emptyDescription = input<string>();
   /** The channel open beside the list (FR .26). */
   readonly selectedId = input<string | null>(null);
   readonly retry = output<void>();
@@ -132,5 +136,6 @@ export class CourseChannelsList {
   );
   /** FR-ACA-001.29: the tab groups course channels and assignment Q&A channels. */
   protected readonly groups = computed(() => groupChannels(this.channels()));
-  protected readonly count = newCount;
+  protected count = (n: number) => newCount(n, this.t);
+  protected kindText = (channel: CourseChannel) => channelKindText(channel, this.t, this.formats.current());
 }

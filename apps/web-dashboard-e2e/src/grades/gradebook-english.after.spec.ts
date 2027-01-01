@@ -247,8 +247,7 @@ test.describe('Gradebook in English @FR-LOC-001.13', () => {
   test('publishing in the course tab, once', async ({ page, request }) => {
     await signIn(page, request);
     await page.goto(`/courses/${courseId}`);
-    // The course page itself is still Spanish (LOC-001-S16).
-    await page.getByRole('tab', { name: 'Libro de calificaciones' }).click();
+    await page.getByRole('tab', { name: 'Gradebook' }).click();
     await expect(row(page, NORA)).toContainText('On track');
     await expectEnglish(page, 'the course tab', 'app-gradebook-grid');
     const seen = traffic(page);

@@ -27,8 +27,7 @@ let courseId: string;
 
 async function openTab(page: Page): Promise<void> {
   await page.goto(`/courses/${courseId}`);
-  // The course page itself is still Spanish (LOC-001-S16).
-  await page.getByRole('tab', { name: 'Asistencia' }).click();
+  await page.getByRole('tab', { name: 'Attendance' }).click();
   await expect(page.getByRole('button', { name: 'New attendance' })).toBeEnabled();
 }
 

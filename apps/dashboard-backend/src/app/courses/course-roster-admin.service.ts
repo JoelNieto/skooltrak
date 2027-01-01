@@ -1,12 +1,12 @@
 import { AuthUserContext } from '@/auth';
+import { apiError, errorText } from '@/auth/errors';
 import { EnrollmentSource, Prisma } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { ACTIVE_ENROLLMENT } from './course-roster';
-import { COURSE_DENIED } from './courses.service';
 
-export const STUDENT_NOT_ELIGIBLE = 'El estudiante no pertenece a la escuela de este curso';
-export const NOT_ON_ROSTER = 'El estudiante no está en este curso';
+export const STUDENT_NOT_ELIGIBLE = errorText('courses.studentNotEligible');
+export const NOT_ON_ROSTER = errorText('courses.notOnRoster');
 const CANDIDATE_LIMIT = 20;
 
 const STUDENT_SELECT = {
@@ -107,7 +107,7 @@ export class CourseRosterAdminService {
       where: { id: studentId, organizationId: course.organizationId, schoolId: course.schoolId },
       select: { id: true },
     });
-    if (!student) throw new BadRequestException(STUDENT_NOT_ELIGIBLE);
+    if (!student) throw new BadRequestException(apiError('courses.studentNotEligible'));
 
     const existing = await this.prisma.courseEnrollment.findUnique({
       where: { courseId_studentId: { courseId, studentId } },
@@ -130,7 +130,7 @@ export class CourseRosterAdminService {
       where: { courseId_studentId: { courseId, studentId } },
       select: { id: true, source: true, excluded: true },
     });
-    if (!existing || existing.excluded) throw new NotFoundException(NOT_ON_ROSTER);
+    if (!existing || existing.excluded) throw new NotFoundException(apiError('courses.notOnRoster'));
     if (existing.source === EnrollmentSource.MANUAL) {
       await this.prisma.courseEnrollment.delete({ where: { id: existing.id } });
     } else {
@@ -161,13 +161,13 @@ export class CourseRosterAdminService {
 
   /** The course, in the caller's organization (403 otherwise; the route already needs MANAGE_COURSES). */
   private async course(user: AuthUserContext | undefined, courseId: string) {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
       select: { id: true, organizationId: true, schoolId: true },
     });
-    if (!course) throw new NotFoundException('Curso no encontrado');
-    if (course.organizationId !== user.organizationId) throw new ForbiddenException(COURSE_DENIED);
+    if (!course) throw new NotFoundException(apiError('access.courseNotFound'));
+    if (course.organizationId !== user.organizationId) throw new ForbiddenException(apiError('courses.denied'));
     return course;
   }
 }

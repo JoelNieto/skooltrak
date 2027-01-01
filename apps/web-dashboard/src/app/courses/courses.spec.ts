@@ -1,3 +1,4 @@
+import { provideI18n } from '../core/i18n/i18n';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
@@ -19,6 +20,7 @@ describe('Courses', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideI18n(),
         {
           provide: Auth,
           useValue: {
@@ -67,6 +69,7 @@ describe('Courses with a failed request', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideI18n(),
         { provide: Store, useValue: { currentSchoolId: signal('s1') } },
         {
           provide: Auth,

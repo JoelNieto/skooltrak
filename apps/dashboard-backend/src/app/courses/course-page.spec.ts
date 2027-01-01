@@ -296,8 +296,8 @@ describe('CoursePageService.participants (FR-ACA-001.15, BR .13)', () => {
   it("a student sees the course teacher, their homeroom teacher, and classmates' names only", async () => {
     const p = await page().participants('C1', { kind: 'STUDENT', organizationId: 'org-1', student });
     expect(p.teachers).toEqual([
-      { id: 'teacher-1', name: 'Tomás Docente', initials: 'TD', color: '#336', roles: ['Docente'] },
-      { id: 'teacher-h', name: 'Hilda Guía', initials: 'HG', color: null, roles: ['Docente consejero'] },
+      { id: 'teacher-1', name: 'Tomás Docente', initials: 'TD', color: '#336', roles: ['TEACHER'] },
+      { id: 'teacher-h', name: 'Hilda Guía', initials: 'HG', color: null, roles: ['HOMEROOM'] },
     ]);
     expect(p.students).toEqual([
       { id: 'S-ana', name: 'Ana E2E', initials: 'AE' },
@@ -314,7 +314,7 @@ describe('CoursePageService.participants (FR-ACA-001.15, BR .13)', () => {
 
   it("staff see the roster; a homeroom teacher only their group's students (BR .16)", async () => {
     const staff = await page().participants('C1', { kind: 'STAFF', organizationId: 'org-1', student: null });
-    expect(staff.teachers.map((t) => t.roles)).toEqual([['Docente']]);
+    expect(staff.teachers.map((t) => t.roles)).toEqual([['TEACHER']]);
     expect(staff.students).toHaveLength(2);
     const homeroom = await page().participants('C1', {
       kind: 'HOMEROOM',

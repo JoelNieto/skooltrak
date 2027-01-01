@@ -1,6 +1,7 @@
 import { BadgeTone } from '#/ui';
 import { LanguageFormats } from '@/shared';
 import { oneDecimal } from '../core/formatting';
+import type { CourseT } from './i18n/course.texts';
 
 /** `GET /api/v1/courses/:id/work` (ACA-001-S06, FR .12 .13). */
 export type WorkStatus = 'CALIFICADA' | 'EXENTA' | 'PENDIENTE' | 'ENTREGADO' | 'VENCIDA' | 'PRESENCIAL';
@@ -23,37 +24,36 @@ export interface CourseWork {
   past: CourseWorkItem[];
 }
 
-export const WORK_TYPES: Record<
-  AssignmentType,
-  { label: string; icon: 'clipboard-list' | 'file-text' | 'notebook-pen' | 'book-open' }
-> = {
-  NEW: { label: 'Asignación', icon: 'clipboard-list' },
-  HOMEWORK: { label: 'Tarea', icon: 'notebook-pen' },
-  EXAM: { label: 'Examen', icon: 'file-text' },
-  PROJECT: { label: 'Proyecto', icon: 'clipboard-list' },
-  QUIZ: { label: 'Quiz', icon: 'file-text' },
-  PAPER: { label: 'Ensayo', icon: 'book-open' },
+/** Each kind's icon; its name is `type.<kind>` of the assignments texts. */
+export const WORK_ICONS: Record<AssignmentType, 'clipboard-list' | 'file-text' | 'notebook-pen' | 'book-open'> = {
+  NEW: 'clipboard-list',
+  HOMEWORK: 'notebook-pen',
+  EXAM: 'file-text',
+  PROJECT: 'clipboard-list',
+  QUIZ: 'file-text',
+  PAPER: 'book-open',
+};
+
+/** The kind to show; one the screen doesn't know reads as a plain assignment. */
+export const workType = (type: string): AssignmentType => (type in WORK_ICONS ? (type as AssignmentType) : 'NEW');
+
+const PILL_TONES: Record<WorkStatus, BadgeTone> = {
+  CALIFICADA: 'success',
+  EXENTA: 'neutral',
+  ENTREGADO: 'success',
+  VENCIDA: 'danger',
+  PRESENCIAL: 'neutral',
+  PENDIENTE: 'warning',
 };
 
 /** BR-ACA-001.6 pills. */
-export function workPill(item: CourseWorkItem, formats: LanguageFormats): { label: string; tone: BadgeTone } {
-  switch (item.status) {
-    case 'CALIFICADA':
-      return {
-        label: item.score === null ? 'Calificada' : `Calificada · ${oneDecimal(formats, item.score)}`,
-        tone: 'success',
-      };
-    case 'EXENTA':
-      return { label: 'Exenta', tone: 'neutral' };
-    case 'ENTREGADO':
-      return { label: 'Entregada', tone: 'success' };
-    case 'VENCIDA':
-      return { label: 'Vencida', tone: 'danger' };
-    case 'PRESENCIAL':
-      return { label: 'Presencial', tone: 'neutral' };
-    default:
-      return { label: 'Pendiente', tone: 'warning' };
-  }
+export function workPill(item: CourseWorkItem, formats: LanguageFormats, t: CourseT): { label: string; tone: BadgeTone } {
+  const status = item.status in PILL_TONES ? item.status : 'PENDIENTE';
+  const label =
+    status === 'CALIFICADA' && item.score !== null
+      ? t('status.gradedScore', { score: oneDecimal(formats, item.score) })
+      : t(`status.${status}`);
+  return { label, tone: PILL_TONES[status] };
 }
 
 /** "jue, 16 abr, 12:00 p. m." / "Thu, Apr 16, 12:00 PM" in school time. */

@@ -16,6 +16,9 @@ import { Component, computed, effect, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Degree, StudyPlan } from '@generated/prisma';
 import { toFetchQueryParams, toFetchQueryRecord } from '../core/fetch-query-params';
+import { I18n } from '../core/i18n/i18n';
+import { OTHER_AREAS } from './course-areas';
+import { COURSES_TEXTS } from './i18n/courses.texts';
 import { loaded } from '../core/loaded';
 import { PaginatedResponse } from '../core/pagination-meta';
 import Store from '../core/store';
@@ -68,6 +71,7 @@ export interface CourseFilterOptions {
 /** The state of the course filters: the table query, the lists the menu offers and the chips' counts. */
 export class CourseFilterState {
   readonly #store = inject(Store);
+  readonly #t = inject(I18n).area(COURSES_TEXTS);
 
   readonly #enabled: () => boolean;
   readonly full: boolean;
@@ -143,14 +147,21 @@ export class CourseFilterState {
     const id = this.query.filters.teacherId?.() ?? '';
     return id === NO_TEACHER ? '' : id;
   });
-  readonly teacherChipLabel = computed(
-    () => `Docente: ${(loaded(this.#teachers)?.data ?? []).find((x) => x.id === this.namedTeacherId())?.name ?? ''}`,
+  readonly teacherChipLabel = computed(() =>
+    this.#t('filters.teacherChip', {
+      name: (loaded(this.#teachers)?.data ?? []).find((x) => x.id === this.namedTeacherId())?.name ?? '',
+    }),
   );
 
   /** First load of the counts: the quick-chip row holds its place meanwhile, so the list doesn't jump when they arrive. */
   readonly facetsPending = computed(() => this.#facetsList.rows() === undefined && !this.facets.error());
 
-  readonly areas = computed(() => this.#facetsList.rows()?.areas ?? []);
+  /** The subjects' areas are the school's words; the chip for courses without one is ours. */
+  readonly areas = computed(() =>
+    (this.#facetsList.rows()?.areas ?? []).map((area) =>
+      area.key === OTHER_AREAS ? { ...area, label: this.#t('otherAreas') } : area,
+    ),
+  );
   readonly totalAreaCount = computed(() => this.areas().reduce((sum, area) => sum + area.count, 0));
   /**
    * The "Necesitan atención" chips with something to show (FR-ACA-002.6); none unless `full`.
@@ -161,9 +172,9 @@ export class CourseFilterState {
     if (!needs || !this.full) return [];
     const { teacherId, needs: chosen } = this.query.filters;
     const chips: { key: CourseNeed; label: string; count: number; pressed: boolean }[] = [
-      { key: 'no-teacher', label: 'Sin docente', count: needs.noTeacher, pressed: teacherId() === NO_TEACHER },
-      { key: 'no-students', label: 'Sin estudiantes', count: needs.noStudents, pressed: chosen() === 'no-students' },
-      { key: 'no-schedule', label: 'Sin horario', count: needs.noSchedule, pressed: chosen() === 'no-schedule' },
+      { key: 'no-teacher', label: this.#t('filters.noTeacher'), count: needs.noTeacher, pressed: teacherId() === NO_TEACHER },
+      { key: 'no-students', label: this.#t('filters.noStudents'), count: needs.noStudents, pressed: chosen() === 'no-students' },
+      { key: 'no-schedule', label: this.#t('filters.noSchedule'), count: needs.noSchedule, pressed: chosen() === 'no-schedule' },
     ];
     return chips.filter((chip) => chip.count > 0 || chip.pressed);
   });
@@ -203,7 +214,7 @@ export class CourseFilterState {
 
   /** "Exactas, 3 cursos": the chip's name for assistive tech, whose count is aria-hidden. */
   countLabel(label: string, count: number): string {
-    return `${label}, ${count} ${count === 1 ? 'curso' : 'cursos'}`;
+    return count === 1 ? this.#t('filters.countOne', { label }) : this.#t('filters.countMany', { label, count });
   }
 }
 
@@ -214,27 +225,27 @@ export class CourseFilterState {
   host: { style: 'display: contents' },
   template: `
     <ui-filter-menu [activeCount]="state().query.activeFilters()" (clear)="state().query.clearFilters()">
-      <ui-field label="Grado">
+      <ui-field [label]="t('filters.degree')">
         <select uiSelect [(ngModel)]="state().query.filters.degreeId">
-          <option value="">Todos los grados</option>
+          <option value="">{{ t('filters.allDegrees') }}</option>
           @for (degree of state().degreeOptions(); track degree.id) {
             <option [value]="degree.id">{{ degree.name }}</option>
           }
         </select>
       </ui-field>
-      <ui-field label="Plan de estudios">
+      <ui-field [label]="t('filters.studyPlan')">
         <select uiSelect [(ngModel)]="state().query.filters.studyPlanId">
-          <option value="">Todos los planes</option>
+          <option value="">{{ t('filters.allPlans') }}</option>
           @for (studyPlan of state().planOptions(); track studyPlan.id) {
             <option [value]="studyPlan.id">{{ studyPlan.name }}</option>
           }
         </select>
       </ui-field>
-      <ui-field label="Asignatura">
+      <ui-field [label]="t('filters.subject')">
         <app-subject-combobox [(value)]="state().query.filters.subjectId" [creatable]="false" />
       </ui-field>
       @if (state().full) {
-        <ui-field label="Docente">
+        <ui-field [label]="t('filters.teacher')">
           <app-teacher-combobox [(value)]="state().query.filters.teacherId" withNone />
         </ui-field>
       }
@@ -242,6 +253,7 @@ export class CourseFilterState {
   `,
 })
 export class CourseFilterMenu {
+  protected readonly t = inject(I18n).area(COURSES_TEXTS);
   readonly state = input.required<CourseFilterState>();
 }
 
@@ -256,19 +268,19 @@ export class CourseFilterMenu {
   template: `
     @if (state().query.filters.degreeId()) {
       <ui-filter-chip
-        [label]="'Grado: ' + state().selectedDegreeName()"
+        [label]="t('filters.degreeChip', { name: state().selectedDegreeName() })"
         (remove)="state().query.filters.degreeId.set('')"
       />
     }
     @if (state().query.filters.studyPlanId()) {
       <ui-filter-chip
-        [label]="'Plan: ' + state().selectedStudyPlanName()"
+        [label]="t('filters.planChip', { name: state().selectedStudyPlanName() })"
         (remove)="state().query.filters.studyPlanId.set('')"
       />
     }
     @if (state().query.filters.subjectId()) {
       <ui-filter-chip
-        [label]="'Asignatura: ' + state().selectedSubjectName()"
+        [label]="t('filters.subjectChip', { name: state().selectedSubjectName() })"
         (remove)="state().query.filters.subjectId.set('')"
       />
     }
@@ -276,10 +288,11 @@ export class CourseFilterMenu {
     @if (state().namedTeacherId()) {
       <ui-filter-chip [label]="state().teacherChipLabel()" (remove)="state().query.filters.teacherId.set('')" />
     }
-    <button uiButton variant="ghost" size="sm" type="button" (click)="state().query.clear()">Limpiar filtros</button>
+    <button uiButton variant="ghost" size="sm" type="button" (click)="state().query.clear()">{{ t('filters.clear') }}</button>
   `,
 })
 export class CourseFilterChips {
+  protected readonly t = inject(I18n).area(COURSES_TEXTS);
   readonly state = input.required<CourseFilterState>();
 }
 
@@ -312,15 +325,15 @@ export class CourseFilterChips {
     } @else if (state().areas().length || state().attention().length) {
       <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
         @if (state().areas().length) {
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar por área">
+          <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="t('filterByArea')">
             <button
               uiChip
               size="sm"
               [pressed]="!state().query.filters.area()"
-              [attr.aria-label]="state().countLabel('Todas', state().totalAreaCount())"
+              [attr.aria-label]="state().countLabel(t('allAreas'), state().totalAreaCount())"
               (click)="state().query.filters.area.set('')"
             >
-              Todas
+              {{ t('allAreas') }}
               <span uiChipCount aria-hidden="true">{{ state().totalAreaCount() }}</span>
             </button>
             @for (area of state().areas(); track area.key) {
@@ -338,8 +351,8 @@ export class CourseFilterChips {
           </div>
         }
         @if (state().attention().length) {
-          <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Necesitan atención">
-            <span class="text-sm font-semibold text-ink-muted">Necesitan atención</span>
+          <div class="flex flex-wrap items-center gap-2" role="group" [attr.aria-label]="t('filters.attention')">
+            <span class="text-sm font-semibold text-ink-muted">{{ t('filters.attention') }}</span>
             @for (need of state().attention(); track need.key) {
               <button
                 uiChip
@@ -360,5 +373,6 @@ export class CourseFilterChips {
   `,
 })
 export class CourseQuickChips {
+  protected readonly t = inject(I18n).area(COURSES_TEXTS);
   readonly state = input.required<CourseFilterState>();
 }

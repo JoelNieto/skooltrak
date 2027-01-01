@@ -3,8 +3,11 @@ import { formatsFor } from '@/shared';
 import { TestBed } from '@angular/core/testing';
 import { I18n, provideI18n } from '../core/i18n/i18n';
 import { ASSIGNMENTS_TEXTS } from './i18n/assignments.texts';
+import { assignmentsEs } from './i18n/assignments.es';
+import { textsOf } from '../testing/area';
 
 const es = formatsFor('es');
+const words = textsOf(assignmentsEs);
 
 const TZ = 'America/Panama';
 // Monday 1 Dec 2025, 10:00 in Panama (UTC-5).
@@ -12,21 +15,21 @@ const NOW = new Date('2025-12-01T15:00:00Z');
 
 describe('dueState', () => {
   it('flags work due later today', () => {
-    expect(dueState('2025-12-01T22:00:00Z', TZ, es, NOW)).toEqual({ label: 'Vence hoy', tone: 'danger', past: false });
+    expect(dueState('2025-12-01T22:00:00Z', TZ, es, words, NOW)).toEqual({ label: 'Vence hoy', tone: 'danger', past: false });
   });
 
   it('counts calendar days in the school timezone', () => {
     // 23:30 UTC on the 1st is still the 1st in Panama, 00:30 UTC on the 2nd is the evening of the 1st.
-    expect(dueState('2025-12-02T00:30:00Z', TZ, es, NOW).label).toBe('Vence hoy');
-    expect(dueState('2025-12-02T13:00:00Z', TZ, es, NOW)).toEqual({ label: 'Vence mañana', tone: 'warning', past: false });
-    expect(dueState('2025-12-05T13:00:00Z', TZ, es, NOW)).toEqual({ label: 'Vence en 4 días', tone: 'warning', past: false });
-    expect(dueState('2025-12-15T13:00:00Z', TZ, es, NOW).tone).toBe('info');
+    expect(dueState('2025-12-02T00:30:00Z', TZ, es, words, NOW).label).toBe('Vence hoy');
+    expect(dueState('2025-12-02T13:00:00Z', TZ, es, words, NOW)).toEqual({ label: 'Vence mañana', tone: 'warning', past: false });
+    expect(dueState('2025-12-05T13:00:00Z', TZ, es, words, NOW)).toEqual({ label: 'Vence en 4 días', tone: 'warning', past: false });
+    expect(dueState('2025-12-15T13:00:00Z', TZ, es, words, NOW).tone).toBe('info');
   });
 
   it('describes past dates', () => {
-    expect(dueState('2025-12-01T13:00:00Z', TZ, es, NOW)).toEqual({ label: 'Venció hoy', tone: 'danger', past: true });
-    expect(dueState('2025-11-30T13:00:00Z', TZ, es, NOW).label).toBe('Venció ayer');
-    expect(dueState('2025-11-26T13:00:00Z', TZ, es, NOW)).toEqual({ label: 'Venció hace 5 días', tone: 'neutral', past: true });
+    expect(dueState('2025-12-01T13:00:00Z', TZ, es, words, NOW)).toEqual({ label: 'Venció hoy', tone: 'danger', past: true });
+    expect(dueState('2025-11-30T13:00:00Z', TZ, es, words, NOW).label).toBe('Venció ayer');
+    expect(dueState('2025-11-26T13:00:00Z', TZ, es, words, NOW)).toEqual({ label: 'Venció hace 5 días', tone: 'neutral', past: true });
   });
 });
 
@@ -40,23 +43,14 @@ describe('dueParts', () => {
 
 describe('assignmentTypeInfo', () => {
   it('falls back to a generic label', () => {
-    expect(assignmentTypeInfo('EXAM').label).toBe('Examen');
-    expect(assignmentTypeInfo('NEW').label).toBe('Asignación');
-    expect(assignmentTypeInfo('UNKNOWN').label).toBe('Asignación');
+    expect(assignmentTypeInfo('EXAM', words).label).toBe('Examen');
+    expect(assignmentTypeInfo('NEW', words).label).toBe('Asignación');
+    expect(assignmentTypeInfo('UNKNOWN', words).label).toBe('Asignación');
   });
 });
 
-describe('the course page and the form on an English screen (until LOC-001-S16)', () => {
+describe('the words in English', () => {
   const en = formatsFor('en');
-
-  it('keep their kinds and due states in Spanish @FR-LOC-001.7', () => {
-    expect(assignmentTypeInfo('HOMEWORK').label).toBe('Tarea');
-    expect(assignmentTypeInfo('NEW').label).toBe('Asignación');
-    expect(dueState('2025-12-02T13:00:00Z', TZ, en, NOW).label).toBe('Vence mañana');
-    expect(dueState('2025-12-15T13:00:00Z', TZ, en, NOW).label).toBe('Vence en 14 días');
-    // As before this slice: the days gone by follow the formats.
-    expect(dueState('2025-11-26T13:00:00Z', TZ, en, NOW).label).toBe('Venció 5 days ago');
-  });
 
   it('give the screens in English their own words @FR-LOC-001.7', async () => {
     TestBed.configureTestingModule({ providers: [provideI18n()] });
@@ -67,7 +61,7 @@ describe('the course page and the form on an English screen (until LOC-001-S16)'
 
     expect(assignmentTypeInfo('HOMEWORK', t).label).toBe('Homework');
     expect(assignmentTypeInfo('UNKNOWN', t).label).toBe('Assignment');
-    const state = (iso: string) => dueState(iso, TZ, en, NOW, t).label;
+    const state = (iso: string) => dueState(iso, TZ, en, t, NOW).label;
     expect(state('2025-12-01T22:00:00Z')).toBe('Due today');
     expect(state('2025-12-15T13:00:00Z')).toBe('Due in 14 days');
     expect(state('2025-12-01T13:00:00Z')).toBe('Was due today');

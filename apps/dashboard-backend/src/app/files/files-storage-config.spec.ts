@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, Logger } from '@nestjs/common';
 import { FilesService } from './files.service';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
@@ -42,10 +42,14 @@ describe('FilesService without R2 configuration', () => {
     await expect(build().findOne('f-1')).resolves.toMatchObject({ id: 'f-1', access: 'EDIT' });
   });
 
-  it('still refuses to sign a download URL', async () => {
+  it('still refuses to sign a download URL, and logs the missing setting', async () => {
+    const log = jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
+
     await expect(build().createDownloadUrl({ fileId: 'f-1' })).rejects.toThrow(
-      new ForbiddenException('Missing configuration: CLOUDFLARE_R2_ENDPOINT'),
+      new ForbiddenException('El almacenamiento de archivos no está configurado'),
     );
+    expect(log).toHaveBeenCalledWith('Missing configuration: CLOUDFLARE_R2_ENDPOINT', 'FilesService');
+    log.mockRestore();
   });
 
   it('still refuses to sign an upload URL', async () => {

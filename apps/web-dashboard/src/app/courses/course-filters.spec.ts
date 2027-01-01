@@ -1,3 +1,4 @@
+import { provideI18n } from '../core/i18n/i18n';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -9,7 +10,7 @@ import { CourseFilterState } from './course-filters';
 describe('CourseFilterState (ACA-002 BR .12)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideI18n()],
     });
   });
 

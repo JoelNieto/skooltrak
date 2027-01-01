@@ -9,6 +9,12 @@ export class CoursePageSchedule {
   place: string | null;
   /** "7:00–7:45" when every slot shares it. */
   times: string | null;
+  /** The class days in week order, for the reader's language (LOC-001-S16). */
+  weekdays?: string[];
+  /** Monday to Friday, with or without the weekend. */
+  everyDay?: boolean;
+  /** Every slot is remote. */
+  online?: boolean;
 }
 
 export class CourseWorkItem {
@@ -87,8 +93,8 @@ export class CourseParticipantTeacher {
   name: string;
   initials: string;
   color: string | null;
-  /** "Docente" (the course's teacher) and/or "Docente consejero" (the student's homeroom teacher). */
-  roles: string[];
+  /** `TEACHER` (the course's teacher) and/or `HOMEROOM` (the student's homeroom teacher). */
+  roles: ('TEACHER' | 'HOMEROOM')[];
 }
 
 /** Names and initials only: never email, codes or contact details (BR .13). */

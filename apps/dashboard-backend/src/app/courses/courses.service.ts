@@ -2,6 +2,7 @@ import { Prisma } from '@generated/prisma';
 
 import { CourseListQueryDto, PaginatedResponseDto } from '@/api-contracts';
 import type { AuthUserContext } from '@/auth';
+import { apiError, errorText } from '@/auth/errors';
 import { resolveCourseColor } from '@/shared';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Scope } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
@@ -12,7 +13,6 @@ import { areaFacets, OTHER_AREA_KEY } from './course-facets';
 import { CourseFacets } from './entities/course-facets.entity';
 import { DEFAULT_BUCKETS } from './default-buckets.constants';
 
-export const SCHOOL_DENIED = 'La escuela no pertenece a tu organización';
 import { CreateCourseInput } from './dto/create-course.input';
 import { UpdateCourseInput } from './dto/update-course.input';
 import { PLAN_METRIC_INCLUDE, withEffectiveMetric } from '../study-plans/plan-settings';
@@ -23,10 +23,10 @@ import { assertNoQuizAttempts } from '../quizzes/quiz-delete-guard';
 
 /** `teacherId` value of the course filters that means "courses without a teacher" (ACA-002 BR .5). */
 export const NO_TEACHER = 'none';
-export const COURSE_DENIED = 'No tienes acceso a este curso';
-export const STUDY_PLAN_NOT_FOUND = 'El plan de estudio seleccionado no existe';
-export const SUBJECT_NOT_FOUND = 'La asignatura seleccionada no existe';
-export const TEACHER_NOT_FOUND = 'El docente seleccionado no existe';
+export const COURSE_DENIED = errorText('courses.denied');
+export const STUDY_PLAN_NOT_FOUND = errorText('courses.studyPlanNotFound');
+export const SUBJECT_NOT_FOUND = errorText('courses.subjectNotFound');
+export const TEACHER_NOT_FOUND = errorText('courses.teacherNotFound');
 
 /**
  * Adds the color to show (ACA-001 BR .11): the course's own, or one derived from its id.
@@ -85,12 +85,12 @@ export class CoursesService {
   private async assertSchoolInOrganization(schoolId: string | undefined, organizationId: string): Promise<void> {
     if (!schoolId) return;
     const found = await this.prisma.school.count({ where: { id: schoolId, organizationId } });
-    if (!found) throw new ForbiddenException(SCHOOL_DENIED);
+    if (!found) throw new ForbiddenException(apiError('access.schoolDenied'));
   }
 
   private organizationId(): string {
     const user = this.request.user as AuthUserContext | undefined;
-    if (!user?.organizationId) throw new ForbiddenException(COURSE_DENIED);
+    if (!user?.organizationId) throw new ForbiddenException(apiError('courses.denied'));
     return user.organizationId;
   }
 
@@ -100,7 +100,7 @@ export class CoursesService {
       where: { id, organizationId },
       select: { id: true, studyPlanId: true },
     });
-    if (!course) throw new ForbiddenException(COURSE_DENIED);
+    if (!course) throw new ForbiddenException(apiError('courses.denied'));
     return course;
   }
 
@@ -112,7 +112,7 @@ export class CoursesService {
           include: { school: true },
         })
       : null;
-    if (!studyPlan) throw new ConflictException(STUDY_PLAN_NOT_FOUND);
+    if (!studyPlan) throw new ConflictException(apiError('courses.studyPlanNotFound'));
     return studyPlan;
   }
 
@@ -120,7 +120,7 @@ export class CoursesService {
     const subject = subjectId
       ? await this.prisma.subject.findFirst({ where: { id: subjectId, organizationId } })
       : null;
-    if (!subject) throw new BadRequestException(SUBJECT_NOT_FOUND);
+    if (!subject) throw new BadRequestException(apiError('courses.subjectNotFound'));
     return subject;
   }
 
@@ -129,7 +129,7 @@ export class CoursesService {
       where: { id: teacherId, organizationId },
       select: { id: true },
     });
-    if (!teacher) throw new BadRequestException(TEACHER_NOT_FOUND);
+    if (!teacher) throw new BadRequestException(apiError('courses.teacherNotFound'));
   }
 
   private generateUniqueCode(schoolId: string, baseName: string): Promise<string> {
@@ -182,7 +182,7 @@ export class CoursesService {
     } catch (error: unknown) {
       if (error instanceof Error && 'code' in error && (error as { code: string }).code === 'P2002') {
         throw new ConflictException(
-          `Ya existe un curso con la asignatura "${subject?.name}" en el plan "${studyPlan?.name}"`,
+          apiError('courses.duplicate', { subject: subject?.name ?? '', plan: studyPlan?.name ?? '' }),
         );
       }
       throw error;
@@ -372,7 +372,7 @@ export class CoursesService {
         studyPlan: { include: PLAN_METRIC_INCLUDE },
       },
     });
-    if (!course) throw new ForbiddenException(COURSE_DENIED);
+    if (!course) throw new ForbiddenException(apiError('courses.denied'));
     return withResolvedColor({ ...course, studyPlan: withEffectiveMetric(course.studyPlan) });
   }
 

@@ -12,14 +12,17 @@ import {
   UiTabPanel,
   UiTabs,
 } from '#/ui';
-import { COURSE_COLORS, SUBJECT_ICONS } from '@/shared';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { COURSE_COLORS, CourseColorKey, SUBJECT_ICONS, SubjectIconName } from '@/shared';
+import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { shownError, ShownError } from '../core/api-error-message';
+import { I18n } from '../core/i18n/i18n';
+import { refusalText } from '../gradebook/refusal-text';
+import { COURSE_TEXTS } from './i18n/course.texts';
 
 const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const COVER_MAX_BYTES = 2 * 1024 * 1024;
-const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 MB';
 
 /**
  * "Personalizar" a course (ACA-001 FR .3): its teacher or an admin sets its color and uploads or
@@ -33,10 +36,10 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
       <ui-course-cover [color]="color()" [icon]="shownIcon()" [image]="coverUrl()" />
 
       <fieldset class="flex flex-col gap-2">
-        <legend class="mb-1 text-sm font-semibold text-ink-strong">Color</legend>
+        <legend class="mb-1 text-sm font-semibold text-ink-strong">{{ t('customize.color') }}</legend>
         <div class="flex flex-wrap gap-1">
           @for (c of colors; track c.key) {
-            <label class="relative flex size-11 cursor-pointer items-center justify-center" [title]="c.label">
+            <label class="relative flex size-11 cursor-pointer items-center justify-center" [title]="t(colorKey(c.key))">
               <input
                 type="radio"
                 name="customize-color"
@@ -44,7 +47,7 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
                 [value]="c.key"
                 [checked]="color() === c.key"
                 (change)="pickColor(c.key)"
-                [attr.aria-label]="c.label"
+                [attr.aria-label]="t(colorKey(c.key))"
               />
               <span
                 class="flex size-9 items-center justify-center rounded-full ring-ink-strong ring-offset-2 ring-offset-surface-1 peer-checked:ring-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-action"
@@ -57,21 +60,21 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
             </label>
           }
         </div>
-        <p class="text-xs text-ink-muted">Se ve en las tarjetas del curso y como punto junto a su nombre.</p>
+        <p class="text-xs text-ink-muted">{{ t('customize.colorHint') }}</p>
       </fieldset>
 
       <section aria-labelledby="customize-cover" class="flex flex-col gap-3">
-        <h3 id="customize-cover" class="text-sm font-semibold text-ink-strong">Portada</h3>
+        <h3 id="customize-cover" class="text-sm font-semibold text-ink-strong">{{ t('customize.cover') }}</h3>
         <div uiTabs>
-          <div uiTabList [(selectedTab)]="coverMode" aria-label="Tipo de portada">
-            <button uiTab value="icon"><ui-icon name="book-open" /> Ícono</button>
-            <button uiTab value="photo"><ui-icon name="image" /> Foto</button>
+          <div uiTabList [(selectedTab)]="coverMode" [attr.aria-label]="t('customize.coverType')">
+            <button uiTab value="icon"><ui-icon name="book-open" /> {{ t('customize.iconTab') }}</button>
+            <button uiTab value="photo"><ui-icon name="image" /> {{ t('customize.photoTab') }}</button>
           </div>
 
           <div uiTabPanel value="icon" class="pt-3">
             <ng-template uiTabContent>
               <div class="flex flex-col gap-2">
-                <div class="grid grid-cols-7 gap-1" role="radiogroup" aria-label="Ícono del curso">
+                <div class="grid grid-cols-7 gap-1" role="radiogroup" [attr.aria-label]="t('customize.iconGroup')">
                   @for (i of icons; track i.name) {
                     <button
                       type="button"
@@ -80,8 +83,8 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
                       [class.ring-2]="!coverUrl() && shownIcon() === i.name"
                       [class.ring-ink-strong]="!coverUrl() && shownIcon() === i.name"
                       [attr.aria-checked]="!coverUrl() && shownIcon() === i.name"
-                      [attr.aria-label]="i.label"
-                      [title]="i.label"
+                      [attr.aria-label]="t(iconKey(i.name))"
+                      [title]="t(iconKey(i.name))"
                       [disabled]="busy()"
                       (click)="pickIcon(i.name)"
                     >
@@ -92,13 +95,13 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
                 <p class="text-xs text-ink-muted">
                   @if (icon()) {
                     <button type="button" class="link" [disabled]="busy()" (click)="pickIcon(null)">
-                      Usar el ícono de la materia
+                      {{ t('customize.subjectIcon') }}
                     </button>
                   } @else {
-                    Ícono de la materia.
+                    {{ t('customize.usingSubjectIcon') }}
                   }
                   @if (coverUrl()) {
-                    Elegir un ícono quita la foto.
+                    {{ t('customize.iconRemovesPhoto') }}
                   }
                 </p>
               </div>
@@ -109,19 +112,19 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
             <ng-template uiTabContent>
               <div class="flex flex-col gap-2">
                 <p class="text-xs text-ink-muted">
-                  JPEG, PNG o WebP, hasta 2 MB. Reemplaza el color y el ícono en las tarjetas.
+                  {{ t('customize.photoHint') }}
                 </p>
                 <div class="flex flex-wrap gap-2">
                   <label uiButton variant="secondary" size="sm" class="cursor-pointer" [class.opacity-50]="busy()">
                     <ui-icon name="upload" />
-                    {{ coverUrl() ? 'Cambiar foto' : 'Subir foto' }}
+                    {{ coverUrl() ? t('customize.changePhoto') : t('customize.uploadPhoto') }}
                     <input
                       type="file"
                       class="sr-only"
                       accept="image/jpeg,image/png,image/webp"
                       [disabled]="busy()"
                       (change)="upload($event)"
-                      aria-label="Subir foto de portada"
+                      [attr.aria-label]="t('customize.uploadLabel')"
                     />
                   </label>
                   @if (coverUrl()) {
@@ -134,7 +137,7 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
                       (click)="removeCover()"
                     >
                       <ui-icon name="trash-2" />
-                      Quitar foto
+                      {{ t('customize.removePhoto') }}
                     </button>
                   }
                 </div>
@@ -142,7 +145,7 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
             </ng-template>
           </div>
         </div>
-        @if (error(); as message) {
+        @if (errorText(); as message) {
           <div uiAlert tone="danger">
             <span>{{ message }}</span>
           </div>
@@ -150,7 +153,7 @@ const COVER_RULE = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 M
       </section>
 
       <div uiModalFooter class="flex justify-end">
-        <button uiButton variant="primary" type="button" (click)="closeModal.emit(changed())">Listo</button>
+        <button uiButton variant="primary" type="button" (click)="closeModal.emit(changed())">{{ t('done') }}</button>
       </div>
     </div>
   `,
@@ -167,7 +170,11 @@ export default class CourseCustomizeDialog implements OnInit {
   readonly closeModal = output<boolean>();
   #http = inject(HttpClient);
   #toast = inject(Toast);
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(COURSE_TEXTS);
 
+  protected readonly colorKey = (key: CourseColorKey) => `color.${key}` as const;
+  protected readonly iconKey = (name: SubjectIconName) => `icon.${name}` as const;
   protected readonly colors = COURSE_COLORS;
   protected readonly icons = SUBJECT_ICONS;
   protected readonly icon = signal<string | null>(null);
@@ -178,7 +185,14 @@ export default class CourseCustomizeDialog implements OnInit {
   protected readonly color = signal('');
   protected readonly coverUrl = signal<string | null>(null);
   protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  /** Kept on screen: the API's reason while the language is the one it answered in, else our own words. */
+  protected readonly error = signal<ShownError<ErrorKey> | null>(null);
+  protected readonly errorText = computed(() => {
+    const error = this.error();
+    return error && shownError(error, this.#i18n, this.t);
+  });
+  /** The color being saved: choosing it again changes nothing. */
+  #savingColor: string | null = null;
   protected readonly changed = signal(false);
   protected readonly url = computed(() => `/api/v1/courses/${this.data().courseId}`);
 
@@ -191,6 +205,7 @@ export default class CourseCustomizeDialog implements OnInit {
 
   /** FR-ACA-001.3: an icon instead of a photo; null goes back to the subject's icon. */
   protected async pickIcon(icon: string | null): Promise<void> {
+    if (this.busy()) return;
     this.error.set(null);
     this.busy.set(true);
     try {
@@ -203,13 +218,15 @@ export default class CourseCustomizeDialog implements OnInit {
       this.icon.set(icon);
       this.changed.set(true);
     } catch (e) {
-      this.error.set(message(e, 'No se pudo cambiar el ícono'));
+      this.#fail(e, 'customize.iconFailed');
     } finally {
       this.busy.set(false);
     }
   }
 
   protected async pickColor(color: string): Promise<void> {
+    if (this.#savingColor === color) return;
+    this.#savingColor = color;
     const previous = this.color();
     this.color.set(color);
     try {
@@ -217,7 +234,9 @@ export default class CourseCustomizeDialog implements OnInit {
       this.changed.set(true);
     } catch (e) {
       this.color.set(previous);
-      this.#toast.showError(message(e, 'No se pudo cambiar el color'));
+      this.#toast.showError(refusalText(e, this.t('customize.colorFailed')));
+    } finally {
+      this.#savingColor = null;
     }
   }
 
@@ -225,9 +244,9 @@ export default class CourseCustomizeDialog implements OnInit {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (!file || this.busy()) return;
     if (!COVER_TYPES.includes(file.type) || file.size > COVER_MAX_BYTES) {
-      this.error.set(COVER_RULE);
+      this.error.set({ key: 'customize.coverRule' });
       return;
     }
     this.error.set(null);
@@ -239,27 +258,36 @@ export default class CourseCustomizeDialog implements OnInit {
       this.coverUrl.set(res.coverUrl);
       this.changed.set(true);
     } catch (e) {
-      this.error.set(message(e, 'No se pudo subir la foto'));
+      this.#fail(e, 'customize.uploadFailed');
     } finally {
       this.busy.set(false);
     }
   }
 
   protected async removeCover(): Promise<void> {
+    if (this.busy()) return;
+    this.error.set(null);
     this.busy.set(true);
     try {
       await firstValueFrom(this.#http.delete(`${this.url()}/cover`));
       this.coverUrl.set(null);
       this.changed.set(true);
     } catch (e) {
-      this.error.set(message(e, 'No se pudo quitar la foto'));
+      this.#fail(e, 'customize.removeFailed');
     } finally {
       this.busy.set(false);
     }
   }
+
+  #fail(error: unknown, key: ErrorKey): void {
+    // A refusal's own reason (4xx); anything else is our words.
+    const apiText = refusalText(error, '');
+    this.error.set({ key, apiText: apiText || undefined, language: this.#i18n.language() });
+  }
 }
 
-function message(error: unknown, fallback: string): string {
-  const body = error instanceof HttpErrorResponse ? error.error : null;
-  return typeof body?.message === 'string' ? body.message : fallback;
-}
+type ErrorKey =
+  | 'customize.coverRule'
+  | 'customize.iconFailed'
+  | 'customize.uploadFailed'
+  | 'customize.removeFailed';

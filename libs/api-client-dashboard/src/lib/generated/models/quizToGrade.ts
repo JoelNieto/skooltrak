@@ -17,8 +17,6 @@ export interface QuizToGrade {
      * @nullable
      */
   classGroupId: string | null;
-  /** The group’s students can see their scores: changing points needs a reason */
-  reasonRequired: boolean;
   /** Written answers of the group that wait to be graded */
   leftToGrade: number;
   /** The written questions, in order */

@@ -7,7 +7,7 @@
  */
 
 /**
- * The right answers: `SHOWN` in `review`; `LATER`, once the results are out and the quiz has closed for every group; `NEVER`, the teacher turned them off
+ * The right answers: `SHOWN` in `review`; `LATER`, once the results are out and the quiz has closed for every group and for every student with their own closing; `NEVER`, the teacher turned them off
  */
 export type StudentQuizResultAnswers = typeof StudentQuizResultAnswers[keyof typeof StudentQuizResultAnswers];
 

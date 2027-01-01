@@ -19,4 +19,6 @@ export interface QuizResultsPublishing {
   canPublish: boolean;
   /** Why it can’t be published */
   reasons: QuizResultsPublishingReasonsItem[];
+  /** Still taking it within the group’s time: `IN_PROGRESS`. Who has more time isn’t among them */
+  answering: number;
 }

@@ -33,14 +33,14 @@ export const scoresAreOut = (hasWritten: boolean, { resultsPublishedAt }: { resu
   !hasWritten || !!resultsPublishedAt;
 
 /**
- * Whether the student of an attempt can see its score (FR .17): handed in, and the group's scores out. From
- * then on a change of score needs a reason (BR .12).
+ * Whether the student of an attempt can see its score (FR .17): handed in, graded, and the group's scores
+ * out. From then on a change of score needs a reason (BR .12).
  */
 export const studentSeesScore = (
   hasWritten: boolean,
-  { submittedAt }: { submittedAt: Date | null },
+  { submittedAt, score }: { submittedAt: Date | null; score: unknown },
   schedule: { resultsPublishedAt?: Date | null },
-) => submittedAt !== null && scoresAreOut(hasWritten, schedule);
+) => submittedAt !== null && score !== null && scoresAreOut(hasWritten, schedule);
 
 export function scheduleState(schedule: ScheduleResults, hasWritten: boolean, now: Date): QuizScheduleState {
   const state = timeState(schedule, now);

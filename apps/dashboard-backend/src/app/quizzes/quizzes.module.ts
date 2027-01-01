@@ -4,6 +4,7 @@ import { CLOCK, systemClock } from '../home/home-time';
 import { PrismaModule } from '../prisma.module';
 import { QuizAnswersController } from './quiz-answers.controller';
 import { QuizDeadlinesService } from './quiz-deadlines.service';
+import { QuizExtensionsService } from './quiz-extensions.service';
 import { QuizGradebookService } from './quiz-gradebook.service';
 import { QuizGradingService } from './quiz-grading.service';
 import { QuizResultsService } from './quiz-results.service';
@@ -17,6 +18,7 @@ import { StudentQuizzesService } from './student-quizzes.service';
   providers: [
     QuizzesService,
     QuizResultsService,
+    QuizExtensionsService,
     QuizGradingService,
     QuizGradebookService,
     StudentQuizzesService,

@@ -24,6 +24,7 @@ import { QuizGradebook, QuizGradebookCell } from './entities/quiz-gradebook.enti
 import { lockColumn, lockQuiz } from './quiz-attempts.sql';
 import { settle } from './quiz-grading';
 import { byName, loadQuiz, numberOrNull, PERSON, scopedQuiz, StaffQuiz } from './quiz-results.service';
+import { pendingExtension } from './quiz-extensions';
 import { resultsArePublished } from './quiz-state';
 
 /** The quiz's row and then the column's are held while every cell is worked out and written. */
@@ -320,8 +321,8 @@ export class QuizGradebookService {
   }
 
   /**
-   * One cell per student of the course with a score in a group whose results are out. Who didn't take
-   * the quiz has none (BR .18), and who left the course is only counted.
+   * One cell per student of the course with a score in a group whose results are out, of the attempt that
+   * counts. Who didn't take the quiz has none (BR .18), and who left the course is only counted.
    */
   private async cells(
     db: Prisma.TransactionClient,
@@ -349,7 +350,11 @@ export class QuizGradebookService {
           where: { quizId: quiz.id },
           orderBy: { number: 'desc' },
           take: 1,
-          select: { scheduleId: true, submittedAt: true, score: true },
+          select: { number: true, scheduleId: true, submittedAt: true, score: true },
+        },
+        quizExtensions: {
+          where: { quizId: quiz.id },
+          select: { number: true, closesAt: true, schedule: { select: { closesAt: true } } },
         },
       },
     });
@@ -364,14 +369,16 @@ export class QuizGradebookService {
     const active = new Set(enrolled.map((s) => s.id));
     const rows = new Map(column?.studentGrades.map((row) => [row.studentId, row]));
 
+    const now = this.clock.now();
     const cells: QuizGradebookCell[] = [];
     let notTaken = 0;
     let notEnrolled = 0;
-    for (const { quizAttempts: [attempt], classGroupId, ...person } of students) {
+    for (const { quizAttempts: [attempt], quizExtensions, classGroupId, ...person } of students) {
       const inPublished = attempt ? scheduleIds.has(attempt.scheduleId) : groupIds.has(classGroupId as string);
       if (!inPublished) continue;
       if (!attempt?.submittedAt) {
-        if (active.has(person.id)) notTaken++;
+        // Who is answering, or can still start with their own times, may yet take it (FR .22).
+        if (!attempt && !pendingExtension(quizExtensions, 1, now) && active.has(person.id)) notTaken++;
         continue;
       }
       if (attempt.score === null) continue;

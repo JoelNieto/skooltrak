@@ -53,6 +53,15 @@ export const VALIDATION_ERRORS = {
   quizOptionLength: { es: 'Una opción no puede tener más de {{ max }} caracteres', en: 'An option can’t have more than {{ max }} characters' },
   quizTooManyQuestions: { es: 'Un quiz admite hasta {{ max }} preguntas', en: 'A quiz can have up to {{ max }} questions' },
   quizTooManyOptions: { es: 'Una pregunta admite hasta {{ max }} opciones', en: 'A question can have up to {{ max }} options' },
+  quizExtraMinutes: {
+    es: 'Los minutos extra van de 0 a {{ max }}, sin decimales',
+    en: 'Extra minutes go from 0 to {{ max }} whole minutes',
+  },
+  quizExtensionReason: {
+    es: 'Escribe el motivo, entre {{ min }} y {{ max }} caracteres',
+    en: 'Give the reason, between {{ min }} and {{ max }} characters',
+  },
+  quizAttemptNumber: { es: 'El número de intento no es válido', en: 'The attempt number isn’t valid' },
   quizTimeLimit: { es: 'El tiempo límite va de 1 a {{ max }} minutos, sin decimales', en: 'The time limit goes from 1 to {{ max }} whole minutes' },
   quizGroups: { es: 'Elige entre 1 y {{ max }} grupos, sin repetir', en: 'Choose between 1 and {{ max }} groups, without repeating any' },
   quizAnswerLength: { es: 'La respuesta no puede tener más de {{ max }} caracteres', en: 'The answer can’t have more than {{ max }} characters' },

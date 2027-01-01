@@ -125,7 +125,6 @@ describe('grading written answers and the answer key (ACA-004-S06)', () => {
           { id: 'GB', name: '7° B' },
         ],
         classGroupId: 'GA',
-        reasonRequired: false,
         leftToGrade: 3,
         questionId: 'why',
       });
@@ -133,6 +132,7 @@ describe('grading written answers and the answer key (ACA-004-S06)', () => {
         { id: 'why', number: 3, text: '<p>why</p>', points: 2, answers: 2, leftToGrade: 2 },
         { id: 'how', number: 4, text: '<p>how</p>', points: 2, answers: 1, leftToGrade: 1 },
       ]);
+      expect(page.answers.map((a) => a.reasonRequired)).toEqual([false, false]);
       expect(page.answers.map((a) => [a.student.firstName, a.text, a.points, a.comment, a.gradedBy])).toEqual([
         ['Eva', 'no sé', null, null, null],
         ['Sara', 'porque sí', null, null, null],
@@ -261,7 +261,7 @@ describe('grading written answers and the answer key (ACA-004-S06)', () => {
       await grade('why', 1);
       await grade('how', 1);
       await publish();
-      expect((await grading.toGrade(ana, 'quiz')).reasonRequired).toBe(true);
+      expect((await grading.toGrade(ana, 'quiz')).answers[0].reasonRequired).toBe(true);
       expect((await results.attempt(ana, 'quiz', attempts()[0].id)).reasonRequired).toBe(true);
       for (const reason of [undefined, null, '', '  ab  ', 'a'.repeat(301)]) {
         await expect(grade('why', 2, { reason })).rejects.toMatchObject(REASON);

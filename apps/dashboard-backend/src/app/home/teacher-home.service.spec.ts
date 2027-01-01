@@ -838,7 +838,7 @@ describe('TeacherHomeService quizzes in Pendientes (ACA-004-S08) @FR-ACA-004.20'
 
     expect(prisma.quizAnswer.groupBy.mock.calls[0][0].where).toEqual({
       points: null,
-      attempt: { submittedAt: { not: null }, gradedAt: { not: null }, quiz: SCOPE },
+      attempt: { submittedAt: { not: null }, gradedAt: { not: null }, supersededAt: null, quiz: SCOPE },
     });
     expect(prisma.quiz.count).toHaveBeenCalledWith({ where: { ...SCOPE, schedules: { none: {} } } });
   });

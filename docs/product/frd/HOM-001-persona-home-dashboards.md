@@ -48,7 +48,7 @@ Every number is scoped to what that person is responsible for. Pass and excellen
   - grades not yet published;
   - habit evaluations saved but not published;
   - unanswered family messages;
-  - quizzes with no schedule.
+  - quizzes with written answers to grade, and quizzes with no schedule (ACA-004-S08).
 - **FR-HOM-001.9**: A teacher sees this week's assignments for their courses (Monday–Sunday). Each row shows its type and due date and, where `requireSubmission` is set, a submission progress bar (`18/27 entregaron`).
 - **FR-HOM-001.10**: A teacher sees up to 5 students in their groups who need attention, each with reason chips (BR .11).
 - **FR-HOM-001.11**: A teacher sees the latest unanswered family threads, with sender, time and preview (BR .13).
@@ -61,7 +61,7 @@ Every number is scoped to what that person is responsible for. Pass and excellen
   - work pending, including how many are due tomorrow;
   - unread messages.
 - **FR-HOM-001.14**: A student sees work due in the next 14 days and work overdue in the last 7 days, for **their class group only**. Each item has a type chip, a due date and a status (*Pendiente · Entregado · Vencida · Presencial*). A hand-in action appears where submission is required (BR .12).
-- **FR-HOM-001.15**: A student sees quizzes open now (with closing time and *"Comenzar"*) and quizzes opening within 7 days.
+- **FR-HOM-001.15**: A student sees quizzes open now (with closing time and *"Comenzar"*) and quizzes opening within 7 days (ACA-004-S08).
 - **FR-HOM-001.16**: A student sees their average per course this period, coloured by band (excellent / passing / below the pass mark) with a legend taken from their study plan's metric. Below it are the 3 most recent published grades.
 - **FR-HOM-001.17**: A student sees a habits summary for the current period: how many marks are *S*, and which habits are marked *R* or *X*. Only published evaluations count.
 
@@ -159,7 +159,7 @@ The audit found the teacher's day pushed down by four figure cards that repeat "
 - **BR-HOM-001.20**: **Number comparisons.** Active students: candidates waiting to enrol. Attendance today: last week's rate. Collection: collected of billed, in `currencyCode`. Passing every course: students below the pass mark in at least one. A figure with no data shows *"—"* and says why (*"Aún sin registros hoy"*, *"Sin cargos este mes"*).
 - **BR-HOM-001.21**: **Today's blocks.** Today's non-recess and recess `ClassGroupWeeklySchedule` rows of the school's active class groups, on today's weekday in the school timezone, grouped by identical start time into blocks (a block spans its earliest start to its latest end); recess rows form breaks. A block has *started* once its start time has passed; it is *in progress* until its end.
 - **BR-HOM-001.22**: **Setup complete.** Six steps: at least one degree, study plan, class group and course in the school, at least one teacher besides the admin, and at least one active student. The setup row shows while any is missing.
-- **BR-HOM-001.23**: **Teacher "Para hoy" order.** Classes today that started without attendance (earliest first) → period close (≤ 14 days) → submissions to review → unanswered family messages (BR .13) → unpublished grades. The habit and quiz rows of FR .8 join last when Q11 and Q12 are resolved.
+- **BR-HOM-001.23**: **Teacher "Para hoy" order.** Classes today that started without attendance (earliest first) → period close (≤ 14 days) → submissions to review → unanswered family messages (BR .13) → unpublished grades. The quiz rows of FR .8 come last (ACA-004-S08); the habit row joins when Q11 is resolved.
 - **BR-HOM-001.24**: **On-time submissions this week.** For the teacher's assignments with `requireSubmission` due between Monday 00:00 and now (school timezone): on-time submissions (`submittedAt ≤ dueDate`) ÷ expected submissions (active students in each assignment's groups). With nothing due yet it shows *"—"* and *"Nada vencido esta semana"*.
 - **BR-HOM-001.25**: **"Tu día" state.** *In class*: one of the teacher's non-recess slots today has started and not ended. *Between classes*: none in progress but one starts later today. *Done*: all of today's slots have ended. *No classes*: none today. For *done* and *no classes*, the next class is the first slot on the next day that has one, within 7 days.
 - **BR-HOM-001.17**: **Submission review state.** "To review" means `AssignmentSubmission.reviewedAt IS NULL`. Only the teacher of the assignment's course, or an org admin, can mark a submission reviewed or unmark it (`MANAGE_ASSIGNMENTS`; otherwise `403`). A re-submission creates a new row, so it is "to review" again. See [S02](../slices/HOM-001-S02-teacher-pending-week.md).

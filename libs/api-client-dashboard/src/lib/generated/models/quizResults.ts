@@ -21,6 +21,15 @@ export interface QuizResults {
   classGroupId: string | null;
   /** The quiz has a written question, so its results are published by hand */
   hasWritten: boolean;
+  /**
+     * The quiz’s, without anyone’s extra minutes
+     * @nullable
+     */
+  timeLimitMinutes: number | null;
+  /** The school’s IANA timezone */
+  timezone: string;
+  /** Students of a published group can be reading the right answers, or could before a later chance (BR .14) */
+  rightAnswersOut: boolean;
   totalPoints: number;
   totals: QuizResultsTotals;
   /**

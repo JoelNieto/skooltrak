@@ -16,6 +16,7 @@ import { QuizAnswersController } from './quiz-answers.controller';
 import { useQuizBodyLimit } from './quiz-body-limit';
 import { QuizGradebookService } from './quiz-gradebook.service';
 import { QuizGradingService } from './quiz-grading.service';
+import { QuizExtensionsService } from './quiz-extensions.service';
 import { QuizResultsService } from './quiz-results.service';
 import { quizStore } from './quiz-store.fake';
 import { QuizzesController } from './quizzes.controller';
@@ -80,6 +81,7 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
       providers: [
         QuizzesService,
         QuizResultsService,
+        QuizExtensionsService,
         QuizGradingService,
         QuizGradebookService,
         GradeAccessService,
@@ -138,7 +140,7 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
   });
 
   it('refuses whoever can’t manage quizzes, on every endpoint', async () => {
-    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['POST', '/x/copy'], ['PATCH', '/x'], ['DELETE', '/x'], ['PUT', '/x/schedules'], ['DELETE', '/x/schedules/GA'], ['GET', '/x/results'], ['GET', '/x/attempts/y'], ['POST', '/x/schedules/GA/publish'], ['DELETE', '/x/schedules/GA/publish'], ['GET', '/x/to-grade'], ['POST', '/x/questions/y/key/preview'], ['PUT', '/x/questions/y/key']]) {
+    for (const [method, path] of [['GET', ''], ['GET', '/x'], ['POST', ''], ['POST', '/x/copy'], ['PATCH', '/x'], ['DELETE', '/x'], ['PUT', '/x/schedules'], ['DELETE', '/x/schedules/GA'], ['GET', '/x/results'], ['GET', '/x/attempts/y'], ['POST', '/x/schedules/GA/publish'], ['DELETE', '/x/schedules/GA/publish'], ['GET', '/x/to-grade'], ['POST', '/x/extensions'], ['DELETE', '/x/extensions/y'], ['POST', '/x/questions/y/key/preview'], ['PUT', '/x/questions/y/key']]) {
       const body = method === 'POST' || method === 'PATCH' || method === 'PUT' ? { title: 'Q', courseId: 'C1' } : undefined;
       expect([method, path, (await call(method, path, body, { user: 'u-student' })).status]).toEqual([method, path, 403]);
     }
@@ -509,6 +511,83 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
       ]) {
         expect(response).toMatchObject({ status: 404, body: { message: 'Quiz no encontrado' } });
       }
+    });
+  });
+
+  describe('more time or another chance (ACA-004-S09) @FR-ACA-004.22', () => {
+    const body = {
+      classGroupId: 'GA',
+      studentId: 's-sara',
+      number: 1,
+      closesAt: '2098-01-12T09:00',
+      extraMinutes: 0,
+      reason: '  Estaba enferma  ',
+    };
+    const give = (change: object = {}, options?: { user?: string; language?: string }) =>
+      call('POST', '/ext/extensions', { ...body, ...change }, options);
+
+    beforeAll(() => {
+      const past = new Date('2020-01-10T14:00:00Z');
+      store.seed({ id: 'ext' });
+      store.seedQuestion({ id: 'ext-q', quizId: 'ext', type: 'TEXT', question: '<p>a</p>', points: 2, position: 0 });
+      store.seedSchedule({ quizId: 'ext', classGroupId: 'GA', opensAt: past, closesAt: past });
+    });
+
+    it('gives it, answers with the group’s results and takes it back', async () => {
+      const given = await give();
+      expect(given).toMatchObject({ status: 200, body: { classGroupId: 'GA', rightAnswersOut: false } });
+      const sara = given.body.students.find((s: { studentId: string }) => s.studentId === 's-sara');
+      expect(sara.extension).toMatchObject({ reason: 'Estaba enferma', closesAt: '2098-01-12T14:00:00.000Z' });
+
+      const taken = await call('DELETE', `/ext/extensions/${sara.extension.id}`);
+      expect(taken).toMatchObject({ status: 200, body: { classGroupId: 'GA' } });
+      expect(store.rows().extensions).toEqual([]);
+    });
+
+    it('finds nothing for another teacher or another organization’s ids, and is refused to a student', async () => {
+      const notFound = { status: 404, body: { message: 'Quiz no encontrado' } };
+      expect(await give({}, { user: 'u-beto' })).toMatchObject(notFound);
+      expect(await call('DELETE', '/ext/extensions/x', undefined, { user: 'u-beto' })).toMatchObject(notFound);
+      expect((await give({}, { user: 'u-student' })).status).toBe(403);
+      expect(await give({ studentId: 's-nora' })).toMatchObject({
+        status: 404,
+        body: { message: 'Este estudiante no está en este grupo' },
+      });
+      expect((await give({ classGroupId: 'GZ' })).status).toBe(404);
+      expect(await call('DELETE', '/ext/extensions/none', undefined, { language: 'en' })).toMatchObject({
+        status: 404,
+        body: { message: 'This extra time no longer exists' },
+      });
+      expect(store.rows().extensions).toEqual([]);
+    });
+
+    it('says with its code that what the teacher saw is old', async () => {
+      expect(await give({ number: 2 }, { language: 'en' })).toMatchObject({
+        status: 409,
+        body: { code: 'QUIZ_EXTENSION_CHANGED', message: 'The student started or handed in meanwhile. Check before saving' },
+      });
+    });
+
+    const minutes = ['Los minutos extra van de 0 a 600, sin decimales', 'Extra minutes go from 0 to 600 whole minutes'];
+    const reason = ['Escribe el motivo, entre 3 y 300 caracteres', 'Give the reason, between 3 and 300 characters'];
+    const number = ['El número de intento no es válido', 'The attempt number isn’t valid'];
+    it.each([
+      [{ extraMinutes: -1 }, ...minutes],
+      [{ extraMinutes: 601 }, ...minutes],
+      [{ extraMinutes: 1.5 }, ...minutes],
+      [{ extraMinutes: undefined }, ...minutes],
+      [{ reason: '  ab  ' }, ...reason],
+      [{ reason: 'a'.repeat(301) }, ...reason],
+      [{ reason: null }, ...reason],
+      [{ number: 0 }, ...number],
+      [{ number: '1' }, ...number],
+      [{ closesAt: undefined }, 'closesAt debe ser un texto', 'closesAt must be text'],
+    ] as [object, string, string][])('refuses the extension %# in both languages', async (change, es, en) => {
+      const inSpanish = await give(change);
+      expect(inSpanish.status).toBe(400);
+      expect(inSpanish.body.message).toContain(es);
+      expect((await give(change, { language: 'en' })).body.message).toContain(en);
+      expect(store.rows().extensions).toEqual([]);
     });
   });
 });

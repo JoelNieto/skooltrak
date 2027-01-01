@@ -42,7 +42,12 @@ export type NotificationParams = {
   /** `opensAt` and `closesAt` are instants, read on the school's clock (`timeZone`). */
   QUIZ_SCHEDULED: { title: string; course: string; opensAt: string; closesAt: string; timeZone: string };
   QUIZ_RESULTS: { title: string; course: string };
+  /** A student's own closing and time limit (`minutes`, null without one). Never the reason. */
+  QUIZ_MORE_TIME: QuizOwnTimes;
+  QUIZ_NEW_CHANCE: QuizOwnTimes;
 };
+
+type QuizOwnTimes = { title: string; course: string; closesAt: string; minutes: number | null; timeZone: string };
 
 export type NotificationType = keyof NotificationParams;
 
@@ -75,6 +80,26 @@ const zone = (v: unknown) => {
 };
 /** A time such as "8:00 a. m." already ends the sentence. */
 const ended = (sentence: string) => (sentence.endsWith('.') ? sentence : `${sentence}.`);
+const quizOwnTimes = (p: Record<string, unknown>) =>
+  text(p['title']) &&
+  text(p['course']) &&
+  instant(p['closesAt']) &&
+  (p['minutes'] === null || num(p['minutes'])) &&
+  zone(p['timeZone']);
+
+/** "{course}. {until} {when}." and, with a time limit, how long there is from the start. */
+function quizUntilEs(p: QuizOwnTimes, verb: string, f: LanguageFormats): string {
+  const until = ended(`${p.course}. Puedes ${verb} hasta ${f.weekdayDateTime(p.closesAt, { timeZone: p.timeZone })}`);
+  if (p.minutes === null) return until;
+  return `${until} Tienes ${p.minutes} ${plural(p.minutes, 'minuto', 'minutos')} desde que comienzas.`;
+}
+
+function quizUntilEn(p: QuizOwnTimes, verb: string, f: LanguageFormats): string {
+  const until = ended(`${p.course}. You can ${verb} until ${f.weekdayDateTime(p.closesAt, { timeZone: p.timeZone })}`);
+  if (p.minutes === null) return until;
+  return `${until} You have ${p.minutes} ${plural(p.minutes, 'minute', 'minutes')} once you start.`;
+}
+
 const money = (v: Record<string, unknown>) => num(v['amount']) && textOrNull(v['currencyCode']);
 
 /** Grades keep their point and one decimal in both languages. */
@@ -351,6 +376,16 @@ export const NOTIFICATION_TEXTS: { [T in NotificationType]: Entry<NotificationPa
       title: `Results for “${p.title}”`,
       message: `${p.course}. Your teacher published the results. You can see your score now.`,
     }),
+  },
+  QUIZ_MORE_TIME: {
+    valid: quizOwnTimes,
+    es: (p, f) => ({ title: `Más tiempo para «${p.title}»`, message: quizUntilEs(p, 'entregarlo', f) }),
+    en: (p, f) => ({ title: `More time for “${p.title}”`, message: quizUntilEn(p, 'hand it in', f) }),
+  },
+  QUIZ_NEW_CHANCE: {
+    valid: quizOwnTimes,
+    es: (p, f) => ({ title: `Otra oportunidad: «${p.title}»`, message: quizUntilEs(p, 'presentarlo de nuevo', f) }),
+    en: (p, f) => ({ title: `Another chance: “${p.title}”`, message: quizUntilEn(p, 'take it again', f) }),
   },
 };
 

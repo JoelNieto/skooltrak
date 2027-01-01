@@ -49,7 +49,10 @@ const MINUTE = 60_000;
       @if (detail(); as quiz) {
         @switch (quiz.status) {
           @case ('IN_PROGRESS') {
-            <app-quiz-take-running [quiz]="quiz" (finished)="finish($event)" />
+            <!-- A page of its own for each attempt. -->
+            @for (attempt of [quiz.attempt?.id]; track attempt) {
+              <app-quiz-take-running [quiz]="quiz" (finished)="finish($event)" />
+            }
           }
           @case ('HANDED_IN') {
             <div class="flex flex-col gap-1 pt-4">
@@ -126,12 +129,24 @@ const MINUTE = 60_000;
                 <li>{{ fact }}</li>
               }
             </ul>
+            @if (quiz.extended && !quiz.newChance && quiz.status !== 'MISSED') {
+              <p class="flex items-center gap-2 font-medium" data-testid="take-extended">
+                <ui-icon name="clock" class="shrink-0 text-base" /> {{ t('take.extended') }}
+              </p>
+            }
             @if (elsewhere()) {
               <p class="text-sm text-ink-muted">{{ t('schedule.timezone', { zone: quiz.timezone }) }}</p>
             }
             @if (quiz.status !== 'MISSED') {
               <div uiAlert tone="info" class="flex flex-col items-start gap-1" data-testid="take-rules">
-                <p class="font-semibold">{{ t('take.oneAttempt') }}</p>
+                @if (quiz.newChance) {
+                  <p class="font-semibold">{{ t('take.newChance') }}</p>
+                  @if (previousScore(); as score) {
+                    <p>{{ score }}</p>
+                  }
+                } @else {
+                  <p class="font-semibold">{{ t('take.oneAttempt') }}</p>
+                }
                 @if (quiz.status === 'UPCOMING') {
                   <p>{{ t('take.notYet') }}</p>
                 } @else {
@@ -201,7 +216,8 @@ export default class QuizTake implements QuizLeaveGuarded {
   protected readonly starting = signal(false);
   protected readonly startError = signal('');
   protected readonly lost = signal(false);
-  #status: string | undefined;
+  /** Of what is on screen: the state and the attempt. */
+  #shown: string | undefined;
 
   protected readonly errorText = computed(() => {
     const error = this.failure();
@@ -248,6 +264,13 @@ export default class QuizTake implements QuizLeaveGuarded {
       points: scoreText(formats, score, quiz.totalPoints),
       percent: scorePercent(formats, score, quiz.totalPoints),
     };
+  });
+  /** The score that counts until a new attempt starts; '' while it can't be seen. */
+  protected readonly previousScore = computed(() => {
+    const quiz = this.detail();
+    if (typeof quiz?.previousScore !== 'number') return '';
+    const score = scoreText(this.#formats.current(), quiz.previousScore, quiz.totalPoints);
+    return this.t('student.previousScore', { score });
   });
   /** Sent only once the right answers may be read (BR .14). */
   protected readonly review = computed((): GradedQuestion[] =>
@@ -348,9 +371,9 @@ export default class QuizTake implements QuizLeaveGuarded {
   #show(quiz: StudentQuizDetail): void {
     this.#clock.sync(quiz.now);
     this.detail.set(quiz);
-    const before = this.#status;
-    this.#status = quiz.status;
-    if (before && before !== quiz.status) {
+    const before = this.#shown;
+    this.#shown = `${quiz.status} ${quiz.attempt?.id ?? ''}`;
+    if (before && before !== this.#shown) {
       afterNextRender(() => this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus(), {
         injector: this.#injector,
       });

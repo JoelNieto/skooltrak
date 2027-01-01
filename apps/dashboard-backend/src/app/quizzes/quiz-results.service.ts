@@ -11,14 +11,15 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { enrolledIn } from '../courses/course-roster';
+import { ACTIVE_ENROLLMENT, enrolledIn } from '../courses/course-roster';
 import { isAdminUser } from '../grades/admin-role';
-import { CLOCK, Clock, systemClock } from '../home/home-time';
+import { CLOCK, Clock, schoolLocalTime, systemClock } from '../home/home-time';
 import { notifyQuizResults, QUIZ_NOTIFICATION, removeQuizNotifications } from '../notifications/quiz-notifications';
 import { staffCourseScope } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { QuizAttemptDetail, QuizResults, QuizResultsStudent } from './entities/quiz-results.entity';
 import { handInExpired } from './quiz-attempts.sql';
+import { isClosedForEveryone, nextNumber, openExtension, ownClosing } from './quiz-extensions';
 import { gradeAttempt, settle } from './quiz-grading';
 import { resultsArePublished, scheduleState, studentSeesScore } from './quiz-state';
 import { answerVersion, wasAnswered } from './quiz-version';
@@ -30,7 +31,10 @@ const QUIZ = {
   title: true,
   organizationId: true,
   courseId: true,
-  course: { select: { name: true } },
+  course: { select: { name: true, school: { select: { timezone: true } } } },
+  timeLimitMinutes: true,
+  showAnswers: true,
+  extensions: { select: { closesAt: true, createdAt: true } },
   questions: { orderBy: IN_ORDER, select: { id: true, type: true, question: true, points: true } },
   schedules: {
     select: {
@@ -85,28 +89,55 @@ export function scheduleOf(quiz: StaffQuiz, classGroupId: string): StaffSchedule
 }
 
 /**
- * The group's students enrolled in the course, and whoever started the quiz with the group's schedule
- * and has since moved. A student who started it with another group's schedule is in that group's.
+ * The group's students enrolled in the course; whoever started the quiz with the group's schedule and has
+ * since moved; and who, not having started, has their own times on it (FR .22). A student of either of the
+ * last two is in no other group's. Their attempts come latest first: that one counts.
  */
-export function studentsOf(db: Prisma.TransactionClient, quiz: StaffQuiz, { id: scheduleId, classGroupId }: StaffSchedule) {
+export function studentsOf(
+  db: Prisma.TransactionClient,
+  quiz: StaffQuiz,
+  { id: scheduleId, classGroupId }: StaffSchedule,
+  now: Date,
+  studentId?: string,
+) {
+  const quizId = quiz.id;
+  const notStarted = { ...enrolledIn(quiz.courseId), quizAttempts: { none: { quizId } } };
+  const open = openExtension(now);
   return db.student.findMany({
     where: {
+      ...(studentId !== undefined && { id: studentId }),
       organizationId: quiz.organizationId,
       OR: [
         { quizAttempts: { some: { scheduleId } } },
-        { classGroupId, ...enrolledIn(quiz.courseId), quizAttempts: { none: { quizId: quiz.id } } },
+        { ...notStarted, quizExtensions: { some: { quizId, scheduleId, ...open } } },
+        { ...notStarted, classGroupId, quizExtensions: { none: { quizId, scheduleId: { not: scheduleId }, ...open } } },
       ],
     },
     orderBy: BY_NAME,
     select: {
       ...PERSON,
+      courseEnrollments: { where: { ...ACTIVE_ENROLLMENT, courseId: quiz.courseId }, select: { courseId: true } },
+      // Only the group's: one left on another schedule says nothing here.
+      quizExtensions: {
+        where: { quizId, scheduleId },
+        select: {
+          id: true,
+          number: true,
+          closesAt: true,
+          extraMinutes: true,
+          reason: true,
+          updatedAt: true,
+          author: { select: { firstName: true, lastName: true } },
+        },
+      },
       quizAttempts: {
         where: { scheduleId },
         orderBy: { number: 'desc' },
-        take: 1,
         select: {
           id: true,
+          number: true,
           startedAt: true,
+          deadlineAt: true,
           submittedAt: true,
           autoSubmitted: true,
           score: true,
@@ -144,17 +175,49 @@ export class QuizResultsService {
     let students: Awaited<ReturnType<typeof studentsOf>> = [];
     if (schedule) {
       await settle(this.prisma, now, { scheduleId: schedule.id });
-      students = await studentsOf(this.prisma, quiz, schedule);
+      students = await studentsOf(this.prisma, quiz, schedule, now);
     }
 
-    const rows: QuizResultsStudent[] = students.map(({ id: studentId, quizAttempts: [attempt], ...person }) => {
+    const rows: QuizResultsStudent[] = students.map((student) => {
+      const { id: studentId, quizAttempts, quizExtensions, courseEnrollments, ...person } = student;
+      const [attempt, ...earlier] = quizAttempts;
+      const next = nextNumber(attempt);
+      // The one of the attempt to come, or else of the latest one.
+      const extension =
+        quizExtensions.find((x) => x.number === next) ?? quizExtensions.find((x) => x.number === attempt?.number);
+      const closesAt = ownClosing((schedule as StaffSchedule).closesAt, extension);
       let status: QuizStudentProgress;
       if (attempt) status = attempt.submittedAt ? 'HANDED_IN' : 'IN_PROGRESS';
-      else status = now < (schedule as StaffSchedule).closesAt ? 'NOT_STARTED' : 'MISSED';
+      else status = now < closesAt ? 'NOT_STARTED' : 'MISSED';
+      const { firstName, fatherName, motherName } = person;
       return {
         studentId,
-        ...person,
+        firstName,
+        fatherName,
+        motherName,
+        enrolled: courseEnrollments.length > 0,
         status,
+        attemptNumber: attempt?.number ?? 0,
+        nextNumber: next,
+        closesAt,
+        extension: extension
+          ? {
+              id: extension.id,
+              number: extension.number,
+              closesAt: extension.closesAt,
+              extraMinutes: extension.extraMinutes,
+              reason: extension.reason,
+              author: fullName(extension.author),
+              updatedAt: extension.updatedAt,
+              used: extension.number <= (attempt?.number ?? 0),
+            }
+          : null,
+        earlier: earlier.map((a) => ({
+          attemptId: a.id,
+          number: a.number,
+          submittedAt: a.submittedAt as Date,
+          score: numberOrNull(a.score),
+        })),
         attemptId: attempt?.id ?? null,
         startedAt: attempt?.startedAt ?? null,
         submittedAt: attempt?.submittedAt ?? null,
@@ -196,11 +259,19 @@ export class QuizResultsService {
     });
 
     const published = !!schedule && resultsArePublished(schedule, written, now);
+    // A student with more time than the group doesn't hold its publishing back.
+    const answering = students.filter(
+      ({ quizAttempts: [a] }) => a && !a.submittedAt && a.deadlineAt <= (schedule as StaffSchedule).closesAt,
+    );
+    const lastClosing = Math.max(...quiz.schedules.map((s) => s.closesAt.getTime()));
+    // Since when they could be read: with written questions, not before the first publication either.
+    const publications = quiz.schedules.flatMap((s) => s.resultsPublishedAt?.getTime() ?? []);
+    const readableSince = written ? Math.max(lastClosing, Math.min(...publications)) : lastClosing;
     const reasons: QuizPublishReason[] = [];
     if (schedule && !written) reasons.push('NO_WRITTEN');
     else if (schedule && !published) {
       if (now < schedule.closesAt) reasons.push('NOT_CLOSED');
-      if (totals.inProgress) reasons.push('IN_PROGRESS');
+      if (answering.length) reasons.push('IN_PROGRESS');
       if (totals.leftToGrade || graded.length < handedIn.length) reasons.push('LEFT_TO_GRADE');
     }
     const by = written ? schedule?.resultsPublishedBy : null;
@@ -216,6 +287,18 @@ export class QuizResultsService {
       })),
       classGroupId: schedule?.classGroupId ?? null,
       hasWritten: written,
+      timeLimitMinutes: quiz.timeLimitMinutes,
+      timezone: schoolLocalTime(now, quiz.course.school.timezone).timezone,
+      // BR .14: whoever could read them may have passed them on.
+      rightAnswersOut:
+        quiz.showAnswers &&
+        // A chance given once they could be read hides them again, but doesn't take back what was read.
+        isClosedForEveryone(
+          quiz.schedules,
+          quiz.extensions.filter((x) => x.createdAt.getTime() <= readableSince),
+          now,
+        ) &&
+        quiz.schedules.some((s) => resultsArePublished(s, written, now)),
       totalPoints: totalPointsOf(quiz),
       totals,
       average: scores.length ? Math.round((sum(scores) / scores.length) * 10) / 10 : null,
@@ -227,6 +310,7 @@ export class QuizResultsService {
         publishedBy: fullName(by),
         canPublish: !!schedule && !published && !reasons.length,
         reasons,
+        answering: answering.length,
       },
     };
   }
@@ -242,6 +326,8 @@ export class QuizResultsService {
       where,
       select: {
         id: true,
+        number: true,
+        supersededAt: true,
         startedAt: true,
         submittedAt: true,
         autoSubmitted: true,
@@ -289,8 +375,11 @@ export class QuizResultsService {
       },
     });
     const given = new Map(attempt.answers.map((a) => [a.questionId, a]));
+    const superseded = !!attempt.supersededAt;
     return {
       id: attempt.id,
+      number: attempt.number,
+      superseded,
       student: attempt.student,
       classGroup: { id: schedule.classGroupId, name: schedule.classGroup.name },
       startedAt: attempt.startedAt,
@@ -298,11 +387,11 @@ export class QuizResultsService {
       autoSubmitted: attempt.autoSubmitted,
       score: numberOrNull(attempt.score),
       totalPoints: totalPointsOf(quiz),
-      leftToGrade: attempt.gradedAt ? attempt.answers.filter((a) => a.points === null).length : 0,
-      reasonRequired: studentSeesScore(hasWrittenQuestion(quiz.questions), attempt, schedule),
+      leftToGrade: !superseded && attempt.gradedAt ? attempt.answers.filter((a) => a.points === null).length : 0,
+      reasonRequired: !superseded && studentSeesScore(hasWrittenQuestion(quiz.questions), attempt, schedule),
       questions: questions.map((q, index) => {
         const answer = given.get(q.id);
-        const gradable = answer && wasAnswered(q.type, answer) ? answer : null;
+        const gradable = !superseded && answer && wasAnswered(q.type, answer) ? answer : null;
         const chosen = new Set(answer?.options.map((o) => o.id));
         return {
           id: q.id,
@@ -346,13 +435,16 @@ export class QuizResultsService {
       if (now < schedule.closesAt) throw new ConflictException(apiError('work.quizResultsNotClosed'));
       const scheduleId = schedule.id;
       await handInExpired(tx, now, { scheduleId });
-      // Answers on their way in the seconds of grace after the closing.
-      if (await tx.quizAttempt.count({ where: { scheduleId, submittedAt: null } })) {
+      // Answers on their way in the seconds of grace after the closing. Who has more time than the group
+      // isn't waited for (FR .22): their deadline is past it.
+      const coming = { scheduleId, submittedAt: null, deadlineAt: { lte: schedule.closesAt } };
+      if (await tx.quizAttempt.count({ where: coming })) {
         throw new ConflictException(apiError('work.quizResultsNotClosed'));
       }
-      const ungraded = await tx.quizAttempt.findMany({ where: { scheduleId, gradedAt: null }, select: { id: true } });
+      const current = { scheduleId, submittedAt: { not: null }, supersededAt: null };
+      const ungraded = await tx.quizAttempt.findMany({ where: { ...current, gradedAt: null }, select: { id: true } });
       for (const attempt of ungraded) await gradeAttempt(tx, attempt.id, now);
-      if (await tx.quizAnswer.count({ where: { attempt: { scheduleId }, points: null } })) {
+      if (await tx.quizAnswer.count({ where: { attempt: current, points: null } })) {
         throw new ConflictException(apiError('work.quizLeftToGrade'));
       }
       await tx.quizSchedule.update({
@@ -380,7 +472,7 @@ export class QuizResultsService {
   }
 
   /** A transaction that holds the quiz's row, so publishing never crosses a change of its schedules. */
-  private async holding(
+  async holding(
     user: AuthUserContext | undefined,
     id: string,
     work: (tx: Prisma.TransactionClient, quiz: StaffQuiz) => Promise<void>,

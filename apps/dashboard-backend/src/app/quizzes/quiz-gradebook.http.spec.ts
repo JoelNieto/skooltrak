@@ -13,6 +13,7 @@ import { GradeAccessService } from '../grades/grade-access.service';
 import { PrismaService } from '../prisma.service';
 import { QuizGradebookService } from './quiz-gradebook.service';
 import { QuizGradingService } from './quiz-grading.service';
+import { QuizExtensionsService } from './quiz-extensions.service';
 import { QuizResultsService } from './quiz-results.service';
 import { quizStore } from './quiz-store.fake';
 import { QuizzesController } from './quizzes.controller';
@@ -76,6 +77,7 @@ describe('/v1/quizzes/:id/gradebook over HTTP (ACA-004-S07) @FR-ACA-004.18 @FR-A
       providers: [
         QuizzesService,
         QuizResultsService,
+        QuizExtensionsService,
         QuizGradingService,
         QuizGradebookService,
         GradeAccessService,

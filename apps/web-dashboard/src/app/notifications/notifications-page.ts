@@ -23,7 +23,7 @@ interface NotificationList {
 
 // Only these are followed: the others may belong to another school of the person's, which the web can't
 // change to from a link.
-const OPENS = new Set(['QUIZ_SCHEDULED', 'QUIZ_RESULTS']);
+const OPENS = new Set(['QUIZ_SCHEDULED', 'QUIZ_RESULTS', 'QUIZ_MORE_TIME', 'QUIZ_NEW_CHANCE']);
 /** A path inside the app, not an address elsewhere. */
 const IN_APP = /^\/(?![/\\])/;
 

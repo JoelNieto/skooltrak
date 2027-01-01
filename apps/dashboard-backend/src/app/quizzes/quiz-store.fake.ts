@@ -3,6 +3,7 @@
  * the rows as they were. Races are checked against PostgreSQL (`quiz-attempts.db.spec.ts`).
  */
 import { Prisma } from '@generated/prisma';
+import { deadlineOf } from './quiz-extensions';
 
 export interface FakeQuiz {
   id: string;
@@ -75,6 +76,20 @@ export interface FakeAttempt {
   autoSubmitted: boolean;
   score: number | null;
   gradedAt: Date | null;
+  supersededAt?: Date | null;
+}
+export interface FakeExtension {
+  id: string;
+  quizId: string;
+  scheduleId: string;
+  studentId: string;
+  number: number;
+  closesAt: Date | null;
+  extraMinutes: number;
+  reason: string;
+  authorId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
 }
 export interface FakeAnswer {
   id: string;
@@ -253,6 +268,7 @@ export function quizStore() {
     students: students(),
     enrollments: enrollments(),
     attempts: [] as FakeAttempt[],
+    extensions: [] as FakeExtension[],
     answers: [] as FakeAnswer[],
     revisions: [] as FakeRevision[],
     buckets: buckets(),
@@ -296,6 +312,16 @@ export function quizStore() {
     );
   };
   const scheduleId = (s: FakeSchedule) => s.id ?? `${s.quizId}-${s.classGroupId}`;
+  /** Their schedule and who gave them go with the rows. */
+  const extensionRow = (extension: FakeExtension) => {
+    const schedule = data.schedules.find((s) => scheduleId(s) === extension.scheduleId) as FakeSchedule;
+    return {
+      ...extension,
+      schedule: scheduleRow(schedule),
+      author: userOf(extension.authorId),
+      student: data.students.find((s) => s.id === extension.studentId),
+    };
+  };
   const scheduleRow = (s: FakeSchedule) => ({
     ...s,
     id: scheduleId(s),
@@ -309,6 +335,7 @@ export function quizStore() {
     const ids = gone.map(scheduleId);
     data.schedules = data.schedules.filter((s) => !gone.includes(s));
     data.notifications = data.notifications.filter((n) => !ids.includes(n.quizScheduleId));
+    data.extensions = data.extensions.filter((x) => !ids.includes(x.scheduleId));
   };
   const userOf = (id: string | null | undefined) => (id ? (users[id] ?? null) : null);
   const answerRow = (answer: FakeAnswer) => ({
@@ -335,8 +362,13 @@ export function quizStore() {
   };
   const attemptRow = (attempt: FakeAttempt) => {
     const schedule = data.schedules.find((s) => scheduleId(s) === attempt.scheduleId);
+    const quiz = data.quizzes.find((q) => q.id === attempt.quizId) as FakeQuiz;
     return {
       ...attempt,
+      // Worked out only when asked: the quiz carries its attempts.
+      get quiz() {
+        return { ...quiz, course: courseOf(quiz.courseId) };
+      },
       schedule: schedule && scheduleRow(schedule),
       student: data.students.find((s) => s.id === attempt.studentId),
       answers: data.answers.filter((a) => a.attemptId === attempt.id).map(answerRow),
@@ -347,11 +379,13 @@ export function quizStore() {
     enrollmentStatus: data.inactive.includes(student.id) ? 'WITHDRAWN' : 'ACTIVE',
     courseEnrollments: data.enrollments.filter((e) => e.studentId === student.id),
     quizAttempts: data.attempts.filter((a) => a.studentId === student.id).map(attemptRow),
+    quizExtensions: data.extensions.filter((x) => x.studentId === student.id).map(extensionRow),
   });
   const loaded = (quiz: FakeQuiz) => ({
     ...quiz,
     course: courseOf(quiz.courseId),
     schedules: data.schedules.filter((s) => s.quizId === quiz.id).map(scheduleRow),
+    extensions: data.extensions.filter((x) => x.quizId === quiz.id).map(extensionRow),
     attempts: data.attempts.filter((a) => a.quizId === quiz.id).map(attemptRow),
     questions: data.questions
       .filter((q) => q.quizId === quiz.id)
@@ -432,6 +466,7 @@ export function quizStore() {
       const worth = Number(data.questions.find((q) => q.id === questionId)?.points);
       const effect = { up: 0, down: 0, keptByHand: 0, seen: 0 };
       for (const answer of graded(questionId)) {
+        if (data.attempts.find((a) => a.id === answer.attemptId)?.supersededAt) continue;
         const points = exactly(answer, correct) ? worth : 0;
         if (answer.gradedAt) {
           effect.keptByHand++;
@@ -442,7 +477,9 @@ export function quizStore() {
         else continue;
         const attempt = data.attempts.find((a) => a.id === answer.attemptId);
         const schedule = data.schedules.find((s) => scheduleId(s) === attempt?.scheduleId);
-        if (attempt?.submittedAt && (!hasWritten || schedule?.resultsPublishedAt)) effect.seen++;
+        if (attempt?.submittedAt && attempt.score !== null && (!hasWritten || schedule?.resultsPublishedAt)) {
+          effect.seen++;
+        }
       }
       return [effect];
     }
@@ -480,14 +517,22 @@ export function quizStore() {
     }
     if (sql.includes('FOR UPDATE')) {
       const [id, studentId] = values;
+      // `lockAttemptsOf` asks by quiz.
+      if (sql.includes('"quizId" =')) return [];
       return copy(data.attempts.filter((a) => a.id === id && a.studentId === studentId));
     }
     if (sql.includes('make_interval')) {
       const [limit, closesAt, , id] = values;
       const moved = open.filter((a) => a.scheduleId === id);
       for (const a of moved) {
-        const end = limit === null ? Infinity : a.startedAt.getTime() + limit * 60_000;
-        a.deadlineAt = new Date(Math.min(end, closesAt.getTime()));
+        const own = data.extensions.find(
+          (x) =>
+            x.quizId === a.quizId &&
+            x.studentId === a.studentId &&
+            x.number === a.number &&
+            x.scheduleId === a.scheduleId,
+        );
+        a.deadlineAt = deadlineOf(a.startedAt, limit, closesAt, own);
       }
       return moved.length;
     }
@@ -514,6 +559,7 @@ export function quizStore() {
     $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => raw(strings, ...values),
     $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => raw(strings, ...values),
     student: {
+      count: async ({ where }: any) => data.students.map(studentRow).filter((s) => matches(s, where)).length,
       findFirst: async ({ where, select }: any) => {
         const found = data.students.find((s) => matches(s, where));
         return found ? project({ ...found, school: { timezone: TIMEZONES[found.schoolId] } }, select) : null;
@@ -533,11 +579,15 @@ export function quizStore() {
     quizAttempt: {
       findFirst: async ({ where, select }: any) => {
         selects.push(select);
-        const [found] = data.attempts.filter((a) => matches(a, where)).sort((a, b) => b.number - a.number);
-        return found ? project(attemptRow(found), select) : null;
+        const [found] = data.attempts
+          .map(attemptRow)
+          .filter((a) => matches(a, where))
+          .sort((a, b) => b.number - a.number);
+        return found ? project(found, select) : null;
       },
       findMany: async ({ where, select, take }: any) =>
         data.attempts
+          .map(attemptRow)
           .filter((a) => matches(a, where))
           .sort((a, b) => a.id.localeCompare(b.id))
           .slice(0, take)
@@ -545,7 +595,12 @@ export function quizStore() {
       count: async ({ where }: any) => data.attempts.map(attemptRow).filter((a) => matches(a, where)).length,
       create: async ({ data: input }: any) => {
         wrote('quizAttempt.create');
-        if (data.attempts.some((a) => a.quizId === input.quizId && a.studentId === input.studentId)) {
+        const number = input.number ?? 1;
+        if (
+          data.attempts.some(
+            (a) => a.quizId === input.quizId && a.studentId === input.studentId && a.number === number,
+          )
+        ) {
           throw new Prisma.PrismaClientKnownRequestError('Unique', { code: 'P2002', clientVersion: 'test' });
         }
         const id = `at${++next}`;
@@ -556,9 +611,42 @@ export function quizStore() {
           autoSubmitted: false,
           score: null,
           gradedAt: null,
+          supersededAt: null,
           ...input,
         });
         return { id };
+      },
+      update: async ({ where, data: input }: any) => {
+        wrote('quizAttempt.update');
+        Object.assign(data.attempts.find((a) => a.id === where.id) as FakeAttempt, input);
+      },
+      updateMany: async ({ where, data: input }: any) => {
+        wrote('quizAttempt.updateMany');
+        const ids = data.attempts
+          .map(attemptRow)
+          .filter((a) => matches(a, where))
+          .map((a) => a.id);
+        for (const attempt of data.attempts.filter((a) => ids.includes(a.id))) Object.assign(attempt, input);
+      },
+    },
+    quizExtension: {
+      findFirst: async ({ where, select }: any) => {
+        const found = data.extensions.map(extensionRow).find((x) => matches(x, where));
+        return found ? project(found, select) : null;
+      },
+      findUnique: async ({ where, select }: any) => {
+        const found = data.extensions.map(extensionRow).find((x) => matches(x, where.quizId_studentId_number));
+        return found ? project(found, select) : null;
+      },
+      upsert: async ({ where, create, update }: any) => {
+        wrote('quizExtension.upsert');
+        const found = data.extensions.find((x) => matches(x, where.quizId_studentId_number));
+        if (found) Object.assign(found, update, { updatedAt: stamp() });
+        else data.extensions.push({ id: `x${++next}`, ...create, updatedAt: stamp() });
+      },
+      delete: async ({ where }: any) => {
+        wrote('quizExtension.delete');
+        data.extensions = data.extensions.filter((x) => x.id !== where.id);
       },
     },
     quizAnswer: {
@@ -764,6 +852,14 @@ export function quizStore() {
       },
     },
     notification: {
+      create: async ({ data: input }: any) => {
+        wrote('notification.create');
+        data.notifications.push({ id: `n${++next}`, read: false, ...copy(input) });
+      },
+      findFirst: async ({ where, select }: any) => {
+        const found = data.notifications.find((n) => matches(n, where));
+        return found ? project(found, select) : null;
+      },
       createMany: async ({ data: input }: any) => {
         wrote('notification.createMany');
         for (const row of input) data.notifications.push({ id: `n${++next}`, read: false, ...copy(row) });
@@ -859,6 +955,23 @@ export function quizStore() {
     seedSchedule(schedule: FakeSchedule) {
       data.schedules.push(schedule);
     },
+    /** Extra time or another chance on the quiz’s schedule for a group. */
+    seedExtension({ group = 'GA', ...extension }: Partial<FakeExtension> & { quizId: string; group?: string }) {
+      const schedule = data.schedules.find((s) => s.quizId === extension.quizId && s.classGroupId === group);
+      data.extensions.push({
+        id: `x${++next}`,
+        scheduleId: schedule ? scheduleId(schedule) : 'none',
+        studentId: 's-sara',
+        number: 1,
+        closesAt: null,
+        extraMinutes: 0,
+        reason: 'Faltó',
+        authorId: 'u-ana',
+        createdAt: new Date('2027-01-10T12:00:00Z'),
+        updatedAt: new Date('2027-01-10T12:00:00Z'),
+        ...extension,
+      });
+    },
     /** An attempt at the quiz’s schedule for a group, in progress unless said otherwise. */
     seedAttempt({ group = 'GA', ...attempt }: Partial<FakeAttempt> & { quizId: string; group?: string }) {
       const schedule = data.schedules.find((s) => s.quizId === attempt.quizId && s.classGroupId === group);
@@ -874,6 +987,7 @@ export function quizStore() {
         autoSubmitted: false,
         score: null,
         gradedAt: null,
+        supersededAt: null,
         ...attempt,
       });
     },

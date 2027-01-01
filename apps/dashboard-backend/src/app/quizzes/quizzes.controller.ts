@@ -4,12 +4,19 @@ import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuer
 import { QuizGradebookSettingsInput, SendQuizGradesInput } from './dto/quiz-gradebook.input';
 import { QuizKeyInput } from './dto/quiz-grading.input';
 import { QuizListQueryDto } from './dto/quiz-list-query.dto';
-import { CopyQuizInput, CreateQuizInput, ScheduleQuizInput, UpdateQuizInput } from './dto/quiz.input';
+import {
+  CopyQuizInput,
+  CreateQuizInput,
+  QuizExtensionInput,
+  ScheduleQuizInput,
+  UpdateQuizInput,
+} from './dto/quiz.input';
 import { QuizGradebook } from './entities/quiz-gradebook.entity';
 import { QuizKeyEffect, QuizToGrade } from './entities/quiz-grading.entity';
 import { QuizAttemptDetail, QuizResults } from './entities/quiz-results.entity';
 import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
 import { AlsoManagesGrades } from './also-manages-grades.guard';
+import { QuizExtensionsService } from './quiz-extensions.service';
 import { QuizGradebookService } from './quiz-gradebook.service';
 import { QuizGradingService } from './quiz-grading.service';
 import { QuizResultsService } from './quiz-results.service';
@@ -30,6 +37,7 @@ export class QuizzesController {
     private readonly resultsService: QuizResultsService,
     private readonly gradingService: QuizGradingService,
     private readonly gradebookService: QuizGradebookService,
+    private readonly extensionsService: QuizExtensionsService,
   ) {}
 
   @Get()
@@ -129,6 +137,29 @@ export class QuizzesController {
     @Param('classGroupId') classGroupId: string,
   ): Promise<QuizResults> {
     return this.resultsService.unpublish(req.user, id, classGroupId);
+  }
+
+  @Post(':id/extensions')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Give a student more time or another chance, or change it (FR-ACA-004.22)' })
+  @ApiOkResponse({ type: QuizResults })
+  extend(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() input: QuizExtensionInput,
+  ): Promise<QuizResults> {
+    return this.extensionsService.give(req.user, id, input);
+  }
+
+  @Delete(':id/extensions/:extensionId')
+  @ApiOperation({ summary: 'Take back one whose attempt wasn’t started (FR-ACA-004.22)' })
+  @ApiOkResponse({ type: QuizResults })
+  takeBack(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('extensionId') extensionId: string,
+  ): Promise<QuizResults> {
+    return this.extensionsService.takeBack(req.user, id, extensionId);
   }
 
   @Get(':id/gradebook')

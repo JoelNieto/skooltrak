@@ -172,6 +172,59 @@ export class CopyQuizInput extends PickType(CreateQuizInput, ['title', 'courseId
 
 const Groups = () => validationMessage('validation.quizGroups', { max: QUIZ_LIMITS.scheduleGroups });
 
+const ExtraMinutes = () => validationMessage('validation.quizExtraMinutes', { max: QUIZ_LIMITS.maxExtraMinutes });
+const ExtensionReason = () =>
+  validationMessage('validation.quizExtensionReason', {
+    min: QUIZ_LIMITS.minReasonLength,
+    max: QUIZ_LIMITS.maxReasonLength,
+  });
+
+/** More time or another chance for one student (FR .22). */
+export class QuizExtensionInput {
+  @ApiProperty({ description: 'The group under which the results list the student' })
+  @IsString()
+  classGroupId: string;
+
+  @ApiProperty()
+  @IsString()
+  studentId: string;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The attempt it is for, as the teacher saw it: `nextNumber` of the results',
+  })
+  @IsInt(validationMessage('validation.quizAttemptNumber'))
+  @Min(1, validationMessage('validation.quizAttemptNumber'))
+  number: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2027-01-13T09:00',
+    description: 'The student’s own closing, school-local `YYYY-MM-DDTHH:mm`; null to close with the group',
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  closesAt: string | null;
+
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: QUIZ_LIMITS.maxExtraMinutes })
+  @IsInt(ExtraMinutes())
+  @Min(0, ExtraMinutes())
+  @Max(QUIZ_LIMITS.maxExtraMinutes, ExtraMinutes())
+  extraMinutes: number;
+
+  @ApiProperty({
+    minLength: QUIZ_LIMITS.minReasonLength,
+    maxLength: QUIZ_LIMITS.maxReasonLength,
+    description: 'For the staff; the student never reads it',
+  })
+  @Transform(plainText)
+  @IsString(ExtensionReason())
+  @Length(QUIZ_LIMITS.minReasonLength, QUIZ_LIMITS.maxReasonLength, ExtensionReason())
+  reason: string;
+}
+
 /** One opening and closing time for several groups, on the school's clock. */
 export class ScheduleQuizInput {
   @ApiProperty({ type: [String], minItems: 1, maxItems: QUIZ_LIMITS.scheduleGroups, uniqueItems: true })

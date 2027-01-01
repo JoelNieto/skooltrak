@@ -11,6 +11,9 @@ import type { QuizAttemptStudent } from './quizAttemptStudent';
 
 export interface QuizAttemptDetail {
   id: string;
+  number: number;
+  /** A later attempt replaced it: it can be read, not graded */
+  superseded: boolean;
   student: QuizAttemptStudent;
   /** The group whose schedule it was started in */
   classGroup: QuizAttemptGroup;

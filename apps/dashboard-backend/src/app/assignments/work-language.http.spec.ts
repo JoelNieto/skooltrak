@@ -16,6 +16,7 @@ import { GradeAccessService } from '../grades/grade-access.service';
 import { PrismaService } from '../prisma.service';
 import { QuizGradebookService } from '../quizzes/quiz-gradebook.service';
 import { QuizGradingService } from '../quizzes/quiz-grading.service';
+import { QuizExtensionsService } from '../quizzes/quiz-extensions.service';
 import { QuizResultsService } from '../quizzes/quiz-results.service';
 import { QuizzesController } from '../quizzes/quizzes.controller';
 import { QuizzesService } from '../quizzes/quizzes.service';
@@ -112,6 +113,7 @@ describe('refusals of student work in the reader’s language (LOC-001-S10)', ()
         { provide: AssignmentMentionsService, useValue: {} },
         QuizzesService,
         QuizResultsService,
+        QuizExtensionsService,
         QuizGradingService,
         QuizGradebookService,
         GradeAccessService,

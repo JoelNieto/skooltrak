@@ -303,7 +303,7 @@ export default class QuizGrade implements QuizLeaveGuarded {
 
   protected readonly editor = scoreEditor({
     max: computed(() => this.shownQuestion()?.points ?? 0),
-    reasonRequired: computed(() => !!this.page()?.reasonRequired),
+    reasonRequired: computed(() => !!this.answer()?.reasonRequired),
   });
   /** Saving, or reading the next question after it: nothing else moves meanwhile. */
   protected readonly busy = computed(() => this.editor.busy() || this.advancing());

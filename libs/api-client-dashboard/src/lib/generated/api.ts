@@ -184,6 +184,7 @@ import type {
   PublishGradesInput,
   QuizAttemptDetail,
   QuizDetail,
+  QuizExtensionInput,
   QuizGradebook,
   QuizGradebookSettingsInput,
   QuizGradedAnswer,
@@ -11303,6 +11304,85 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
 
     return this.http.delete<TData>(
       `/api/v1/quizzes/${id}/schedules/${classGroupId}/publish`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Give a student more time or another chance, or change it (FR-ACA-004.22)
+ */
+ quizzesControllerExtend<TData = QuizResults>(id: string,
+    quizExtensionInput: QuizExtensionInput, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerExtend<TData = QuizResults>(id: string,
+    quizExtensionInput: QuizExtensionInput, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerExtend<TData = QuizResults>(id: string,
+    quizExtensionInput: QuizExtensionInput, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerExtend<TData = QuizResults>(
+    id: string,
+    quizExtensionInput: QuizExtensionInput, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/extensions`,
+      quizExtensionInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/extensions`,
+      quizExtensionInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.post<TData>(
+      `/api/v1/quizzes/${id}/extensions`,
+      quizExtensionInput,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
+ * @summary Take back one whose attempt wasn’t started (FR-ACA-004.22)
+ */
+ quizzesControllerTakeBack<TData = QuizResults>(id: string,
+    extensionId: string, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerTakeBack<TData = QuizResults>(id: string,
+    extensionId: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerTakeBack<TData = QuizResults>(id: string,
+    extensionId: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerTakeBack<TData = QuizResults>(
+    id: string,
+    extensionId: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(
+      `/api/v1/quizzes/${id}/extensions/${extensionId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(
+      `/api/v1/quizzes/${id}/extensions/${extensionId}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.delete<TData>(
+      `/api/v1/quizzes/${id}/extensions/${extensionId}`,{
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'body',
       }

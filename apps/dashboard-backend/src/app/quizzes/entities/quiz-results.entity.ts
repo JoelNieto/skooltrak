@@ -61,12 +61,83 @@ class QuizResultsPerson {
   motherName: string | null;
 }
 
+export class QuizResultsExtension {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ type: 'integer', description: 'The attempt it is for' })
+  number: number;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true, description: 'Null to close with the group' })
+  closesAt: Date | null;
+
+  @ApiProperty({ type: 'integer' })
+  extraMinutes: number;
+
+  @ApiProperty()
+  reason: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The name of who gave it last' })
+  author: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  updatedAt: Date;
+
+  @ApiProperty({ description: 'Its attempt was started: it can’t be taken back' })
+  used: boolean;
+}
+
+export class QuizResultsEarlierAttempt {
+  @ApiProperty()
+  attemptId: string;
+
+  @ApiProperty({ type: 'integer' })
+  number: number;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  submittedAt: Date;
+
+  @ApiProperty({ type: Number, nullable: true })
+  score: number | null;
+}
+
 export class QuizResultsStudent extends QuizResultsPerson {
   @ApiProperty()
   studentId: string;
 
+  @ApiProperty({
+    description: 'Still in the course; if not, and not answering, they can’t be given more time or another chance',
+  })
+  enrolled: boolean;
+
   @ApiProperty({ enum: QUIZ_STUDENT_PROGRESS })
   status: QuizStudentProgress;
+
+  @ApiProperty({ type: 'integer', description: 'Of the latest attempt, the one that counts; 0 with none' })
+  attemptNumber: number;
+
+  @ApiProperty({ type: 'integer', description: 'The attempt that more time given now would be for' })
+  nextNumber: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description: 'When the quiz closes for this student: the later of the group’s closing and their own',
+  })
+  closesAt: Date;
+
+  @ApiProperty({
+    type: () => QuizResultsExtension,
+    nullable: true,
+    description: 'The one for `nextNumber`, or else for the latest attempt',
+  })
+  extension: QuizResultsExtension | null;
+
+  @ApiProperty({
+    type: () => [QuizResultsEarlierAttempt],
+    description: 'The attempts a later one replaced, latest first',
+  })
+  earlier: QuizResultsEarlierAttempt[];
 
   @ApiProperty({ type: String, nullable: true })
   attemptId: string | null;
@@ -133,6 +204,12 @@ export class QuizResultsPublishing {
 
   @ApiProperty({ enum: QUIZ_PUBLISH_REASONS, isArray: true, description: 'Why it can’t be published' })
   reasons: QuizPublishReason[];
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'Still taking it within the group’s time: `IN_PROGRESS`. Who has more time isn’t among them',
+  })
+  answering: number;
 }
 
 export class QuizResults {
@@ -144,6 +221,18 @@ export class QuizResults {
 
   @ApiProperty({ description: 'The quiz has a written question, so its results are published by hand' })
   hasWritten: boolean;
+
+  @ApiProperty({ type: 'integer', nullable: true, description: 'The quiz’s, without anyone’s extra minutes' })
+  timeLimitMinutes: number | null;
+
+  @ApiProperty({ description: 'The school’s IANA timezone' })
+  timezone: string;
+
+  @ApiProperty({
+    description:
+      'Students of a published group can be reading the right answers, or could before a later chance (BR .14)',
+  })
+  rightAnswersOut: boolean;
 
   @ApiProperty()
   totalPoints: number;
@@ -250,6 +339,12 @@ export class QuizAttemptQuestion {
 export class QuizAttemptDetail {
   @ApiProperty()
   id: string;
+
+  @ApiProperty({ type: 'integer' })
+  number: number;
+
+  @ApiProperty({ description: 'A later attempt replaced it: it can be read, not graded' })
+  superseded: boolean;
 
   @ApiProperty({ type: () => QuizAttemptStudent })
   student: QuizAttemptStudent;

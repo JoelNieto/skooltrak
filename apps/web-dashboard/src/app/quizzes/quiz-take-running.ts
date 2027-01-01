@@ -187,9 +187,12 @@ export class QuizTakeRunning implements OnInit {
   protected readonly showCountdown = computed(() => this.quiz().timeLimitMinutes !== null || this.remaining() < HOUR);
   protected readonly clockText = computed(() => countdown(this.remaining()));
   protected readonly urgency = computed(() => warningFor(this.remaining()));
+  /** Only shown without a time limit, where the attempt ends at the student's closing, moved or not. */
   protected readonly closesText = computed(() =>
     this.t('schedule.closes', {
-      when: this.#formats.current().weekdayDateTime(this.quiz().closesAt, { timeZone: this.quiz().timezone }),
+      when: this.#formats
+        .current()
+        .weekdayDateTime(this.deadline() || this.quiz().closesAt, { timeZone: this.quiz().timezone }),
     }),
   );
   /** What a screen reader hears of the saving: only when it stops working, and when it works again. */
@@ -232,7 +235,7 @@ export class QuizTakeRunning implements OnInit {
           ),
         saved: (response) => {
           this.#clock.sync(response.now);
-          this.deadline.set(response.deadlineAt);
+          this.#moveDeadline(response.deadlineAt);
           this.#tick();
         },
         closed: () => {
@@ -306,7 +309,7 @@ export class QuizTakeRunning implements OnInit {
     const mark = this.saver.mark();
     const fresh = await this.#read().catch(() => null);
     if (!fresh || this.#done) return;
-    if (fresh.status !== 'IN_PROGRESS') return this.#finish(fresh);
+    if (this.#isOver(fresh)) return this.#finish(fresh);
     this.#apply(fresh, mark);
     this.saver.retryNow();
   }
@@ -361,7 +364,7 @@ export class QuizTakeRunning implements OnInit {
       await this.saver.flush();
       const mark = this.saver.mark();
       const fresh = await this.#read();
-      if (fresh.status !== 'IN_PROGRESS') return this.#finish(fresh);
+      if (this.#isOver(fresh)) return this.#finish(fresh);
       this.#apply(fresh, mark);
       if (this.#clock.until(this.deadline()) > 0) {
         this.ending.set(false);
@@ -375,6 +378,17 @@ export class QuizTakeRunning implements OnInit {
     } finally {
       this.#concluding = false;
     }
+  }
+
+  /** Handed in, or another attempt is running by now: this page must not read or save over that one. */
+  #isOver({ status, attempt }: StudentQuizDetail): boolean {
+    return status !== 'IN_PROGRESS' || attempt?.id !== this.quiz().attempt?.id;
+  }
+
+  #moveDeadline(deadline: string): void {
+    const later = Date.parse(deadline) > Date.parse(this.deadline());
+    this.deadline.set(deadline);
+    if (later && this.#clock.rearm(this.#clock.until(deadline))) this.announcement.set('');
   }
 
   #tick(): void {
@@ -391,7 +405,7 @@ export class QuizTakeRunning implements OnInit {
 
   #apply(fresh: StudentQuizDetail, mark: number): void {
     this.#clock.sync(fresh.now);
-    this.deadline.set(fresh.attempt?.deadlineAt ?? fresh.closesAt);
+    this.#moveDeadline(fresh.attempt?.deadlineAt ?? fresh.closesAt);
     this.answers.update((local) =>
       mergeAnswers(local, fresh.answers ?? [], (question) => this.saver.keepsLocal(question, mark)),
     );

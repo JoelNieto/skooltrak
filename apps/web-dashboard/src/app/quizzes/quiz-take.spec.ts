@@ -230,6 +230,98 @@ describe('Taking a quiz @FR-ACA-004.9 @FR-ACA-004.10 @FR-ACA-004.11 @FR-ACA-004.
     });
   });
 
+  describe('another chance or more time @FR-ACA-004.22', () => {
+    it('says the new attempt counts instead, with the score until then', async () => {
+      await open(detail('OPEN', { newChance: true, extended: true, previousScore: 1.5 }));
+      shows(
+        'Tienes otra oportunidad. Este intento cuenta en lugar del anterior desde que lo comiences',
+        'Puntaje anterior: 1.5',
+      );
+      expect(text()).not.toContain('Solo tienes un intento.');
+      expect(text()).not.toContain('Tu docente te dio más tiempo.');
+    });
+
+    it('says nothing of a score that can’t be seen', async () => {
+      await open(detail('OPEN', { newChance: true, previousScore: null }));
+      expect(text()).not.toContain('Puntaje anterior');
+    });
+
+    it('says the teacher gave more time, next to their own facts', async () => {
+      await open(detail('OPEN', { extended: true, timeLimitMinutes: 40 }));
+      shows('Tu docente te dio más tiempo.', 'Tiempo límite: 40 minutos', 'Solo tienes un intento.');
+    });
+
+    it('reads in English', async () => {
+      await speakEnglish();
+      await open(detail('OPEN', { newChance: true, previousScore: 1 }));
+      shows('You have another chance.', 'Previous score: 1 / 2');
+    });
+
+    it('goes on with the extra minutes given as the clock reaches zero', async () => {
+      await open(running({ attempt: attempt({ deadlineAt: at(1) }) }));
+      await click(radio(0));
+      put('p1').flush(saved(at(1)));
+      await wait(60_500);
+      http
+        .expectOne(QUIZ)
+        .flush(running({ now: at(1.01), timeLimitMinutes: 40, attempt: attempt({ deadlineAt: at(11) }) }));
+      await wait();
+      expect(clock()).toContain('10:0');
+      expect(field().closest('fieldset')?.disabled).toBe(false);
+      http.expectNone(`${ATTEMPT}/submit`);
+    });
+
+    it('warns again when the time grew after the warning', async () => {
+      await open(running({ attempt: attempt({ deadlineAt: at(5.5) }) }));
+      await wait(31_000);
+      expect(announced()).toBe('Quedan menos de 5 minutos');
+      await click(radio(0));
+      put('p1').flush(saved(at(15)));
+      await wait();
+      expect(announced()).toBe('');
+      expect(text()).not.toContain('Quedan menos de 5 minutos');
+      await wait(10 * 60_000);
+      expect(announced()).toBe('Quedan menos de 5 minutos');
+    });
+
+    it('moves the closing it shows when there is no limit', async () => {
+      await open(running({ timeLimitMinutes: null, attempt: attempt({ deadlineAt: at(120) }) }));
+      const closing = () => element().querySelector('[data-testid="take-bar"]')?.textContent ?? '';
+      const before = closing();
+      await click(radio(0));
+      put('p1').flush(saved(at(24 * 60)));
+      await wait();
+      expect(closing()).not.toBe(before);
+      expect(closing()).toContain('Cierra');
+    });
+
+    it.each(['returning to the page', 'the time running out'])(
+      'leaves a replaced attempt for the new one, neither reading nor saving over it (%s)',
+      async (how) => {
+        await open(running({ attempt: attempt({ deadlineAt: at(1) }) }));
+        const next = running({
+          newChance: true,
+          attempt: attempt({ id: 'at2', deadlineAt: at(40) }),
+          answers: [],
+        });
+        if (how === 'returning to the page') {
+          await click(radio(0));
+          put('p1').flush(saved(at(1)));
+          document.dispatchEvent(new Event('visibilitychange'));
+          await wait();
+        } else await wait(60_500);
+        http.expectOne(QUIZ).flush(next);
+        await wait();
+        // A page of the new attempt: empty, and saving to it.
+        expect(radio(0).checked).toBe(false);
+        expect(clock()).toContain('40:00');
+        http.expectNone(`${ATTEMPT}/submit`);
+        await click(radio(1));
+        http.expectOne({ method: 'PUT', url: '/api/v1/me/quiz-attempts/at2/answers/p1' }).flush(saved(at(40)));
+      },
+    );
+  });
+
   describe('answering', () => {
     it('saves a choice at once and writing after a pause or on leaving the field', async () => {
       await open(running());
@@ -479,7 +571,16 @@ describe('Taking a quiz @FR-ACA-004.9 @FR-ACA-004.10 @FR-ACA-004.11 @FR-ACA-004.
           { id: 'o2', text: 'Dos', isCorrect: false },
         ],
       },
-      { id: 'p2', type: 'TEXT', text: '<p>Segunda</p>', points: 1, earned: 0, optionIds: [], answerText: null, options: [] },
+      {
+        id: 'p2',
+        type: 'TEXT',
+        text: '<p>Segunda</p>',
+        points: 1,
+        earned: 0,
+        optionIds: [],
+        answerText: null,
+        options: [],
+      },
     ];
     const done = (result: object, change: object = {}) => ({ ...handedIn(), result, ...change });
     const score = () => element().querySelector('[data-testid="take-score"]')?.textContent?.replace(/\s+/g, ' ').trim();
@@ -488,7 +589,7 @@ describe('Taking a quiz @FR-ACA-004.9 @FR-ACA-004.10 @FR-ACA-004.11 @FR-ACA-004.
     it('shows the score at once, and says when the right answers come', async () => {
       await open(done({ status: 'SCORED', score: 1.5, answers: 'LATER' }));
       expect(score()?.replace(/\u00a0/g, ' ')).toBe('Tu puntaje1.5 / 275%');
-      shows('Verás las respuestas correctas cuando el quiz cierre para todos los grupos');
+      shows('Verás las respuestas correctas cuando el quiz cierre para todos');
       shows('Tu docente verá tus respuestas.');
       expect(questions_()).toHaveLength(0);
     });
@@ -497,7 +598,9 @@ describe('Taking a quiz @FR-ACA-004.9 @FR-ACA-004.10 @FR-ACA-004.11 @FR-ACA-004.
       await open(running());
       await click(button('Entregar'));
       await click(button('Entregar', dialog()));
-      http.expectOne({ method: 'POST', url: `${ATTEMPT}/submit` }).flush(done({ status: 'SCORED', score: 1, answers: 'LATER' }));
+      http
+        .expectOne({ method: 'POST', url: `${ATTEMPT}/submit` })
+        .flush(done({ status: 'SCORED', score: 1, answers: 'LATER' }));
       await wait();
       expect(score()).toContain('1 / 2');
       http.verify();

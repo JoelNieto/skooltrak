@@ -67,9 +67,10 @@ And students, guardians and the homeroom teacher of another course don't see it
 - **Languages:** *Quizzes*, the student's home and the notifications are in Spanish and English. The teacher's home and the course page are still in Spanish until their LOC-001 slice, and so are the new rows there.
 
 ## Data
-Nothing changes in the database.
+`Notification` gains `quizScheduleId?` (`Cascade`): a notification goes with the schedule it is about, also when the quiz, the course or the group is deleted. Nothing is removed.
 
 ## Layers touched
+- [ ] Prisma migration: one column, its index and key
 - [ ] `libs/shared`: the texts of `QUIZ_SCHEDULED` and `QUIZ_RESULTS`
 - [ ] Nest: notifications when scheduling, unscheduling, deleting, publishing and taking back; `soon` in `GET /me/quizzes`; `quizzes` in the teacher's summary
 - [ ] OpenAPI → `bun run openapi`
@@ -80,6 +81,7 @@ Nothing changes in the database.
 - Another chance or more time (S09).
 - A reminder before a quiz opens or closes.
 - The phone app.
+- Telling a student who joins the group after the quiz was scheduled: their home and *Quizzes* show it. Renaming a quiz doesn't rewrite the notifications already sent.
 
 ## Done checklist
 - [ ] Acceptance criteria pass

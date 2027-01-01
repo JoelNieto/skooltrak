@@ -36,6 +36,7 @@ const channelsTexts = () => import('./communication/i18n/channels.texts').then((
 const directTexts = () => import('./communication/i18n/direct.texts').then((m) => m.DIRECT_TEXTS);
 const inboxTexts = () => import('./communication/i18n/inbox.texts').then((m) => m.INBOX_TEXTS);
 const noticesTexts = () => import('./communication/i18n/notices.texts').then((m) => m.NOTICES_TEXTS);
+const gradebookTexts = () => import('./gradebook/i18n/gradebook.texts').then((m) => m.GRADEBOOK_TEXTS);
 const financeTexts = () => import('./finance/i18n/finance.texts').then((m) => m.FINANCE_TEXTS);
 
 export const DASHBOARD_ROUTES: Route[] = [
@@ -263,8 +264,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         canActivate: [permissionGuard('VIEW_COURSES')],
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./courses/course'),
-        // Its Canales tab embeds a channel, and its Quizzes tab lists quizzes.
-        ...withTexts(channelsTexts, quizzesTexts),
+        // Its Canales tab embeds a channel, its Quizzes tab lists quizzes and its grades tab is the gradebook.
+        ...withTexts(channelsTexts, quizzesTexts, gradebookTexts),
       },
       {
         path: 'financial-module',
@@ -335,6 +336,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'grades/:id',
         canActivate: [permissionGuard('VIEW_GRADES')],
         loadComponent: () => import('./grades/grade'),
+        data: translatedTitle('gradebookTitles.grade'),
+        ...withTexts(gradebookTexts),
       },
       {
         path: 'quizzes',
@@ -492,7 +495,8 @@ export const DASHBOARD_ROUTES: Route[] = [
         canActivate: [permissionGuard('MANAGE_GRADES')],
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./gradebook/gradebook-page'),
-        title: 'Libro de calificaciones | Skooltrak',
+        data: translatedTitle('nav.gradebook'),
+        ...withTexts(gradebookTexts),
       },
       // COM-003: channels and direct messages, the only two ways to communicate.
       { path: 'communication', redirectTo: 'communication/channels', pathMatch: 'full' },

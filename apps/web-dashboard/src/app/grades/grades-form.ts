@@ -1,50 +1,60 @@
-import { Button, ModalFooter, TextEditor, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
+import { Alert, Button, ModalFooter, TextEditor, Toast, UiCheckbox, UiChoice, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
+import { I18n } from '../core/i18n/i18n';
+import { GRADEBOOK_TEXTS } from '../gradebook/i18n/gradebook.texts';
+import { refusalText } from '../gradebook/refusal-text';
+
 @Component({
   selector: 'app-grades-form',
-  imports: [UiCheckbox, UiChoice, UiField, UiInput, UiSelect, Button, FormField, TextEditor, ModalFooter],
+  imports: [Alert, UiCheckbox, UiChoice, UiField, UiInput, UiSelect, Button, FormField, TextEditor, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
+    @if (loadFailed()) {
+      <div uiAlert tone="danger" class="mb-4" data-testid="options-failed">
+        <span class="flex-1">{{ t('form.loadFailed') }}</span>
+        <button uiButton size="sm" type="button" (click)="reload()">{{ t('retry') }}</button>
+      </div>
+    }
     <div class="flex flex-col md:grid md:grid-cols-4 gap-4">
       <ui-field
-        label="Asignación"
+        [label]="t('form.assignment')"
         [field]="form.assignmentId"
         class="md:col-span-4"
         optional
-        [hint]="form.assignmentId().value() ? 'La calificación toma el título y la fecha de la asignación.' : 'Vincula la calificación a una asignación del curso.'"
+        [hint]="form.assignmentId().value() ? t('form.takesFromAssignment') : t('form.linkAssignment')"
       >
         <select uiSelect [formField]="form.assignmentId">
-          <option value="">Sin asignación</option>
+          <option value="">{{ t('form.noAssignment') }}</option>
           @for (assignment of linkable(); track assignment.id) {
             <option [value]="assignment.id">{{ assignment.title }}</option>
           }
         </select>
       </ui-field>
-      <ui-field label="Titulo" [field]="form.title" class="md:col-span-2">
+      <ui-field [label]="t('form.title')" [field]="form.title" class="md:col-span-2">
         <input uiInput type="text" [formField]="form.title" />
       </ui-field>
-      <ui-field label="Tipo" [field]="form.bucketId">
+      <ui-field [label]="t('form.type')" [field]="form.bucketId">
         <select uiSelect [formField]="form.bucketId">
-          @for (bucket of bucketsResource.value()!; track bucket.id) {
+          @for (bucket of buckets(); track bucket.id) {
             <option [value]="bucket.id">{{ bucket.name }}</option>
           }
         </select>
       </ui-field>
-      <ui-field label="Fecha" [field]="form.date">
+      <ui-field [label]="t('form.date')" [field]="form.date">
         <input uiInput type="date" [formField]="form.date" />
       </ui-field>
-      <ui-field label="Comentarios" class="md:col-span-4">
-        <lib-text-editor [formField]="form.comments" [bordered]="true" placeholder="Comentarios para el estudiante" />
+      <ui-field [label]="t('comments')" class="md:col-span-4">
+        <lib-text-editor [formField]="form.comments" [bordered]="true" [placeholder]="t('form.commentsPlaceholder')" />
       </ui-field>
 
-      <ui-choice label="Publicada" [field]="form.published">
+      <ui-choice [label]="t('form.published')" [field]="form.published">
         <input uiCheckbox type="checkbox" [formField]="form.published" />
       </ui-choice>
     </div>
     <div uiModalFooter class="flex justify-end gap-2">
-      <button uiButton type="button" (click)="closeModal.emit(false)">Cancelar</button>
-      <button uiButton variant="primary" type="submit">Guardar</button>
+      <button uiButton type="button" (click)="closeModal.emit(false)">{{ t('cancel') }}</button>
+      <button uiButton variant="primary" type="submit" [loading]="saving()">{{ t('save') }}</button>
     </div>
   </form>`,
 })
@@ -53,6 +63,8 @@ export default class GradesForm {
   public data = input.required<{ courseId: string; periodId: string }>();
   #http = inject(HttpClient);
   #toast = inject(Toast);
+  protected readonly t = inject(I18n).area(GRADEBOOK_TEXTS);
+  protected readonly saving = signal(false);
 
   public bucketsResource = httpResource<Array<{ id: string; name: string }>>(
     () => {
@@ -69,7 +81,11 @@ export default class GradesForm {
       return courseId ? `/api/v1/gradebook/${courseId}/assignments` : undefined;
     },
   );
-  protected readonly linkable = computed(() => (this.assignmentsResource.value()?.assignments ?? []).filter((a) => !a.gradeId));
+  protected readonly linkable = computed(() =>
+    (this.assignmentsResource.hasValue() ? (this.assignmentsResource.value()?.assignments ?? []) : []).filter((a) => !a.gradeId),
+  );
+  protected readonly buckets = computed(() => (this.bucketsResource.hasValue() ? this.bucketsResource.value() : []));
+  protected readonly loadFailed = computed(() => !!this.bucketsResource.error() || !!this.assignmentsResource.error());
 
   private formModel = signal({
     assignmentId: '',
@@ -97,17 +113,24 @@ export default class GradesForm {
   }
 
   public form = form(this.formModel, (schemaPath) => {
-    required(schemaPath.title, { message: 'Titulo requerido' });
-    required(schemaPath.bucketId, { message: 'Tipo de calificacion requerido' });
-    required(schemaPath.date, { message: 'Fecha requerida' });
+    required(schemaPath.title, { message: () => this.t('form.titleRequired') });
+    required(schemaPath.bucketId, { message: () => this.t('form.typeRequired') });
+    required(schemaPath.date, { message: () => this.t('form.dateRequired') });
   });
+
+  protected reload(): void {
+    this.bucketsResource.reload();
+    this.assignmentsResource.reload();
+  }
 
   onSubmit(event: Event) {
     event.preventDefault();
+    if (this.saving()) return;
     if (this.form().invalid()) {
-      this.#toast.showError('Por favor, completa todos los campos');
+      this.#toast.showError(this.t('form.incomplete'));
       return;
     }
+    this.saving.set(true);
 
     this.#http
       .post('/api/v1/grades', {
@@ -118,11 +141,12 @@ export default class GradesForm {
       })
       .subscribe({
         next: () => {
-          this.#toast.showSuccess('Calificacion creada exitosamente');
+          this.#toast.showSuccess(this.t('form.created'));
           this.closeModal.emit(true);
         },
-        error: (error) => {
-          this.#toast.showError(typeof error?.error?.message === 'string' ? error.error.message : error.message);
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.#toast.showError(refusalText(error, this.t('form.createFailed')));
         },
       });
   }

@@ -1,5 +1,6 @@
-import { courseAverage, EXCUSED_TEXT, formatScore, gradeStatus, GradeStatus, meanOf, parseCell } from '@/shared';
+import { courseAverage, FormatLanguage, EXCUSED_TEXT, formatScore, gradeStatus, GradeStatus, meanOf, parseCell } from '@/shared';
 import type { Gradebook } from './gradebook-grid';
+import { gradebookEs } from './i18n/gradebook.es';
 
 /**
  * Unsaved cells of one gradebook view (ASM-001-S03, S04): what the teacher typed, keyed by
@@ -68,8 +69,19 @@ export interface GradebookView {
   invalid: number;
 }
 
+/** How a refused cell is explained: the language of the shared reasons, and the comment's own text. */
+export interface CellTexts {
+  language: FormatLanguage;
+  commentTooLong: string;
+}
+
+const SPANISH_CELL_TEXTS: CellTexts = {
+  language: 'es',
+  commentTooLong: gradebookEs.cellErrors.commentTooLong.replace('{{ max }}', String(COMMENT_MAX)),
+};
+
 /** The grid with the teacher's unsaved values applied (FR-ASM-001.5): averages, status, footer. */
-export function applyEdits(book: Gradebook, edits: Edits): GradebookView {
+export function applyEdits(book: Gradebook, edits: Edits, texts: CellTexts = SPANISH_CELL_TEXTS): GradebookView {
   const columns = book.buckets.flatMap((b) => b.columns.map((c) => ({ ...c, bucketId: b.id, weight: b.weight })));
   let changed = 0;
   let invalid = 0;
@@ -100,8 +112,8 @@ export function applyEdits(book: Gradebook, edits: Edits): GradebookView {
           error: null,
         };
       }
-      const commentError = (edit.comment?.length ?? 0) > COMMENT_MAX ? `Máximo ${COMMENT_MAX} caracteres en el comentario` : null;
-      const parsed = parseCell(edit.text, book.metric ?? { minimum: 0, maximum: 0 });
+      const commentError = (edit.comment?.length ?? 0) > COMMENT_MAX ? texts.commentTooLong : null;
+      const parsed = parseCell(edit.text, book.metric ?? { minimum: 0, maximum: 0 }, texts.language);
       if (parsed.error || commentError) {
         invalid += 1;
         return {

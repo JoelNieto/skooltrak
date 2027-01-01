@@ -21,6 +21,17 @@ export function errorText(key: ErrorKey, params?: ErrorParams, language: Languag
   );
 }
 
+/** A symbol key, as `API_ERROR`. */
+export const API_FIELDS = Symbol.for('skooltrak.apiFields');
+
+/**
+ * Other body fields that carry text (a reason per cell, say), spread next to `apiError`: they are set in
+ * Spanish, and `ApiExceptionFilter` writes them again in the reader's language.
+ */
+export function translatedFields<T extends object>(fields: (language: Language) => T): T & { [API_FIELDS]: (language: Language) => T } {
+  return { ...fields(DEFAULT_LANGUAGE), [API_FIELDS]: fields };
+}
+
 /**
  * The body of any Nest exception, translated on its way out by `ApiExceptionFilter`:
  * `new ForbiddenException(apiError('access.schoolDenied'))`. `exception.message` is the Spanish text.

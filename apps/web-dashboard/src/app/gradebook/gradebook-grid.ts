@@ -35,9 +35,13 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { formatScore, parseCell } from '@/shared';
+import { formatScore, GRADE_STATUS_LABELS, parseCell } from '@/shared';
 import { firstValueFrom } from 'rxjs';
-import { loaded } from '../core/loaded';
+import { isRefusal } from '../communication/action-error';
+import { lastLoaded } from '../communication/last-loaded';
+import { apiErrorMessage } from '../core/api-error-message';
+import { I18n, Language } from '../core/i18n/i18n';
+import { loadErrorText } from '../core/load-error-text';
 import GradesForm from '../grades/grades-form';
 import {
   applyEdits,
@@ -45,6 +49,7 @@ import {
   cellsNeedingReason,
   changedCells,
   CellEdit,
+  COMMENT_MAX,
   Edits,
   matchesStudent,
   readBackup,
@@ -53,8 +58,10 @@ import {
   writeBackup,
 } from './gradebook-draft';
 import { deadlineText, momentText, PERIOD_STATE, PeriodState } from '../shared/period-state';
+import { GRADEBOOK_TEXTS } from './i18n/gradebook.texts';
 import PublishDialog from './publish-dialog';
 import ReasonDialog from './reason-dialog';
+import { refusalText } from './refusal-text';
 import { UnsavedChanges } from './unsaved-changes';
 
 export type { PeriodState };
@@ -135,21 +142,30 @@ type Revision = {
   createdAt: string;
 };
 
-type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'conflict' } | { kind: 'error'; message: string };
+/** A failed save or publication. The API's text is in `language`; after a switch our own is shown. */
+interface Failure {
+  key: 'grid.saveFailed' | 'grid.publishFailed';
+  apiText?: string;
+  reasons?: string[];
+  language?: Language;
+}
 
-const STATUS: Record<GradebookStatus, { label: string; tone: BadgeTone }> = {
-  AT_RISK: { label: 'En riesgo', tone: 'danger' },
-  WATCH: { label: 'Atención', tone: 'warning' },
-  ON_TRACK: { label: 'Al día', tone: 'success' },
-};
+type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved' } | { kind: 'conflict' } | { kind: 'error'; failure: Failure };
+
+const STATUS_TONE: Record<GradebookStatus, BadgeTone> = { AT_RISK: 'danger', WATCH: 'warning', ON_TRACK: 'success' };
+const STATE_KEY = {
+  OPEN: 'periodState.OPEN',
+  IN_REVIEW: 'periodState.IN_REVIEW',
+  CLOSED: 'periodState.CLOSED',
+} as const;
 const NO_GROUP = 'none';
 
 /** BR-HOM-001.1 bands on the plan's scale, for the side panel. */
-function band(score: number | null, metric: Gradebook['metric']): { label: string; tone: BadgeTone } | null {
+function band(score: number | null, metric: Gradebook['metric']) {
   if (score === null || !metric) return null;
-  if (score >= metric.minimumExcellence) return { label: 'Excelencia', tone: 'success' };
-  if (score >= metric.minimumApproval) return { label: 'Aprobado', tone: 'info' };
-  return { label: 'Bajo la nota mínima', tone: 'danger' };
+  if (score >= metric.minimumExcellence) return { key: 'band.excellence', tone: 'success' } as const;
+  if (score >= metric.minimumApproval) return { key: 'band.passing', tone: 'info' } as const;
+  return { key: 'band.below', tone: 'danger' } as const;
 }
 let nextId = 0;
 
@@ -209,29 +225,29 @@ let nextId = 0;
     @let book = loadedBook();
     @let v = view();
     <div class="flex flex-wrap items-end gap-3">
-      <ui-field label="Periodo" class="w-56">
+      <ui-field [label]="t('grid.period')" class="w-56">
         <select uiSelect [ngModel]="book?.periodId ?? ''" (ngModelChange)="periodId.set($event)" [disabled]="!book?.periods?.length">
           @if (!book?.periodId) {
-            <option value="" disabled>Sin periodo</option>
+            <option value="" disabled>{{ t('grid.noPeriod') }}</option>
           }
           @for (period of book?.periods ?? []; track period.id) {
-            <option [value]="period.id">{{ period.name }} · {{ periodState[period.state].label }}</option>
+            <option [value]="period.id">{{ period.name }} · {{ stateText(period.state) }}</option>
           }
         </select>
       </ui-field>
       @if (selectedPeriod(); as period) {
         <div class="flex flex-col gap-1 pb-1">
-          <span uiBadge [tone]="periodState[period.state].tone" data-testid="period-state">{{ periodState[period.state].label }}</span>
+          <span uiBadge [tone]="periodState[period.state].tone" data-testid="period-state">{{ stateText(period.state) }}</span>
           @if (period.state === 'OPEN') {
-            <span class="text-sm text-ink-muted" data-testid="period-deadline">Puedes calificar hasta el {{ deadlineText(period.gradeDeadline) }}</span>
+            <span class="text-sm text-ink-muted" data-testid="period-deadline">{{ t('grid.deadline', { date: deadlineText(period.gradeDeadline) }) }}</span>
           }
         </div>
       }
       @if ((book?.classGroups?.length ?? 0) > 1) {
-        <ui-field label="Grupo" class="w-48">
+        <ui-field [label]="t('grid.group')" class="w-48">
           <select uiSelect [ngModel]="groupValue(book!.classGroupId)" (ngModelChange)="classGroupId.set($event)">
             @for (group of book!.classGroups; track group.id) {
-              <option [value]="groupValue(group.id)">{{ group.name }} ({{ group.studentCount }})</option>
+              <option [value]="groupValue(group.id)">{{ groupName(group) }} ({{ group.studentCount }})</option>
             }
           </select>
         </ui-field>
@@ -240,21 +256,21 @@ let nextId = 0;
         <ui-icon name="search" />
         <input
           type="search"
-          placeholder="Buscar estudiante"
-          aria-label="Buscar estudiante por nombre o cédula"
+          [placeholder]="t('grid.search')"
+          [attr.aria-label]="t('grid.searchLabel')"
           [value]="query()"
           (input)="query.set($any($event.target).value)"
         />
       </label>
-      <div class="ms-auto flex gap-2">
+      <div class="ms-auto flex flex-wrap justify-end gap-2">
         <button uiButton variant="ghost" [disabled]="!book?.rows?.length || exporting()" [loading]="exporting()" (click)="exportCsv()">
           <ui-icon name="download" />
-          Exportar CSV
+          {{ t('grid.export') }}
         </button>
         @if (book?.canEdit !== false) {
           <button uiButton variant="primary" [disabled]="!book?.periodId" (click)="newGrade()">
             <ui-icon name="plus" />
-            Nueva calificación
+            {{ t('grid.newGrade') }}
           </button>
         }
       </div>
@@ -265,12 +281,12 @@ let nextId = 0;
         @if (period.state === 'CLOSED') {
           <div uiAlert tone="info" class="mt-4" data-testid="period-closed-banner">
             <ui-icon name="lock" />
-            <span>Periodo cerrado el {{ closedText(period.closedAt) }}</span>
+            <span>{{ t('grid.closedOn', { date: closedText(period.closedAt) }) }}</span>
           </div>
         } @else {
           <div uiAlert tone="warning" class="mt-4">
             <ui-icon name="lock" />
-            <span>Periodo en revisión: solo la administración puede modificar calificaciones</span>
+            <span>{{ t('grid.inReview') }}</span>
           </div>
         }
       }
@@ -279,45 +295,50 @@ let nextId = 0;
     @if (book && !book.metric) {
       <div uiAlert tone="warning" class="mt-4">
         <ui-icon name="triangle-alert" />
-        <span>Escala de notas no configurada. Las notas no se pueden editar y los promedios se muestran sin estado.</span>
+        <span>{{ t('grid.noScale') }}</span>
       </div>
     }
     @if (restored()) {
       <div uiAlert tone="info" class="mt-4">
         <ui-icon name="history" />
-        <span>Recuperamos cambios sin guardar.</span>
+        <span>{{ t('grid.restored') }}</span>
       </div>
     }
     @if (saveState().kind === 'conflict') {
       <div uiAlert tone="warning" class="mt-4">
         <ui-icon name="triangle-alert" />
-        <span>Otra persona cambió estas notas; revisa antes de guardar. Las celdas marcadas cambiaron; tus valores siguen aquí.</span>
+        <span>{{ t('grid.conflict') }}</span>
       </div>
     }
     @if (saveError(); as message) {
       <div uiAlert tone="danger" class="mt-4">
         <ui-icon name="circle-alert" />
-        <span>{{ message }} Tus cambios siguen aquí.</span>
+        <span>{{ message }} {{ t('grid.stillHere') }}</span>
       </div>
     }
 
     @if (book?.metric && book?.canEdit && v && editableColumns() > 0) {
       <div class="mt-4 flex flex-wrap items-center gap-3 rounded-box border border-line bg-surface-0 px-4 py-2" role="status">
         <p class="text-sm text-ink-muted">
-          Escala {{ scaleText(book!.metric!.minimum) }}–{{ scaleText(book!.metric!.maximum) }} · nota mínima
-          {{ scaleText(book!.metric!.minimumApproval) }} · escribe EX para exentar · Tab pasa al siguiente estudiante
+          {{
+            t('grid.legend', {
+              minimum: scaleText(book!.metric!.minimum),
+              maximum: scaleText(book!.metric!.maximum),
+              passing: scaleText(book!.metric!.minimumApproval),
+            })
+          }}
         </p>
         <p class="ms-auto text-sm font-semibold" aria-live="polite">
           @if (v.invalid) {
-            <span class="text-error">{{ v.invalid === 1 ? '1 valor inválido' : v.invalid + ' valores inválidos' }}</span>
+            <span class="text-error">{{ v.invalid === 1 ? t('grid.oneInvalid') : t('grid.manyInvalid', { count: v.invalid }) }}</span>
           } @else if (v.changed) {
-            <span class="text-ink-strong">{{ v.changed === 1 ? '1 cambio sin guardar' : v.changed + ' cambios sin guardar' }}</span>
+            <span class="text-ink-strong">{{ v.changed === 1 ? t('grid.oneUnsaved') : t('grid.manyUnsaved', { count: v.changed }) }}</span>
           } @else if (saveState().kind === 'saved') {
-            <span class="text-success">Guardado</span>
+            <span class="text-success">{{ t('grid.saved') }}</span>
           }
         </p>
         <button uiButton variant="ghost" size="sm" [disabled]="!hasEdits() || saveState().kind === 'saving'" (click)="discard()">
-          Descartar
+          {{ t('grid.discard') }}
         </button>
         <button
           uiButton
@@ -327,7 +348,7 @@ let nextId = 0;
           [loading]="saveState().kind === 'saving'"
           (click)="save()"
         >
-          Guardar borrador
+          {{ t('grid.saveDraft') }}
         </button>
         <button
           uiButton
@@ -337,29 +358,41 @@ let nextId = 0;
           [loading]="publishing()"
           (click)="publish()"
         >
-          Publicar calificaciones
+          {{ t('grid.publish') }}
         </button>
+      </div>
+    }
+
+    @if (book && gradebook.error()) {
+      <div uiAlert tone="danger" class="mt-4" data-testid="reload-failed">
+        <ui-icon name="circle-alert" />
+        <span class="min-w-0 flex-1">
+          <strong class="block">{{ errorTitle() }}</strong>
+          {{ errorMessage() }}
+        </span>
+        <button uiButton size="sm" type="button" (click)="gradebook.reload()">{{ t('retry') }}</button>
       </div>
     }
 
     <div [class]="panel() ? 'mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]' : 'mt-4'">
     <div class="min-w-0 overflow-x-auto rounded-box border border-line">
-      <table uiTable density="compact" class="gradebook" [attr.aria-busy]="gradebook.isLoading()" aria-label="Libro de calificaciones">
-        <thead>
+      <table uiTable density="compact" class="gradebook" [attr.aria-busy]="gradebook.isLoading()" [attr.aria-label]="t('grid.table')">
+        <!-- With nothing to head, the columns would make the failure wider than a phone. -->
+        <thead [class.hidden]="!book && gradebook.error()">
           <tr>
-            <th scope="col" rowspan="2" class="sticky left-0 z-10 min-w-52 bg-surface-1">Estudiante</th>
+            <th scope="col" rowspan="2" class="sticky left-0 z-10 min-w-52 bg-surface-1">{{ t('grid.student') }}</th>
             @for (bucket of book?.buckets ?? []; track bucket.id) {
               <th scope="colgroup" [attr.colspan]="bucket.columns.length" class="border-s border-line text-center">
                 {{ bucket.name }} · {{ weight(bucket.weight) }}
               </th>
             }
             <th scope="col" rowspan="2" class="border-s border-line text-center">
-              Promedio
+              {{ t('grid.average') }}
               @if (v?.includesDrafts) {
-                <span class="block text-xs font-normal text-ink-muted">Incluye borradores</span>
+                <span class="block text-xs font-normal text-ink-muted">{{ t('grid.includesDrafts') }}</span>
               }
             </th>
-            <th scope="col" rowspan="2" class="text-center">Estado</th>
+            <th scope="col" rowspan="2" class="text-center">{{ t('grid.status') }}</th>
           </tr>
           <tr>
             @for (bucket of book?.buckets ?? []; track bucket.id) {
@@ -374,8 +407,8 @@ let nextId = 0;
                       <a
                         [routerLink]="['/assignments', column.assignment.id]"
                         class="link link-hover inline-flex"
-                        [attr.aria-label]="'Ver la asignación ' + column.assignment.title"
-                        [title]="'Asignación: ' + column.assignment.title"
+                        [attr.aria-label]="t('grid.viewAssignment', { title: column.assignment.title })"
+                        [title]="t('grid.assignmentTitle', { title: column.assignment.title })"
                       >
                         <ui-icon name="link" />
                       </a>
@@ -385,15 +418,15 @@ let nextId = 0;
                         [routerLink]="['/quizzes', column.quiz.id]"
                         [queryParams]="{ tab: 'results' }"
                         class="link link-hover inline-flex"
-                        [attr.aria-label]="'Ver el quiz ' + column.quiz.title"
-                        [title]="'Quiz: ' + column.quiz.title"
+                        [attr.aria-label]="t('grid.viewQuiz', { title: column.quiz.title })"
+                        [title]="t('grid.quizTitle', { title: column.quiz.title })"
                       >
                         <ui-icon name="link" />
                       </a>
                     }
                   </span>
                   @if (!column.published) {
-                    <span uiBadge size="sm" class="mt-0.5">Borrador</span>
+                    <span uiBadge size="sm" class="mt-0.5">{{ t('draft') }}</span>
                   }
                 </th>
               }
@@ -403,9 +436,16 @@ let nextId = 0;
 
         @if (gradebook.isLoading() && !book) {
           <tbody uiTableSkeleton [columns]="5"></tbody>
-        } @else if (gradebook.error()) {
+        } @else if (gradebook.error() && !book) {
           <tbody>
-            <tr uiTableError [columns]="columnCount()" [title]="errorTitle()" [description]="errorMessage()" (retry)="gradebook.reload()"></tr>
+            <tr
+              uiTableError
+              [columns]="columnCount()"
+              [title]="errorTitle()"
+              [description]="errorMessage()"
+              [retryLabel]="t('retry')"
+              (retry)="gradebook.reload()"
+            ></tr>
           </tbody>
         } @else if (book && v) {
           <tbody>
@@ -455,28 +495,28 @@ let nextId = 0;
                 }
                 <td class="border-s border-line text-center font-semibold type-num">
                   @if (row.average === null) {
-                    <span class="text-xs font-normal text-ink-muted">Sin notas</span>
+                    <span class="text-xs font-normal text-ink-muted">{{ t('grid.noGrades') }}</span>
                   } @else {
                     {{ row.average | appNumber: 1 : 1 }}
                   }
                 </td>
                 <td class="text-center">
                   @if (row.status) {
-                    <span uiBadge size="sm" [tone]="status[row.status].tone">{{ status[row.status].label }}</span>
+                    <span uiBadge size="sm" [tone]="statusTone[row.status]">{{ statusText(row.status) }}</span>
                   }
                 </td>
               </tr>
             } @empty {
               @if (v.rows.length) {
-                <tr uiTableEmpty [columns]="columnCount()" icon="search" [title]="'Ningún estudiante coincide con «' + query() + '»'"></tr>
+                <tr uiTableEmpty [columns]="columnCount()" icon="search" [title]="t('grid.noMatch', { query: query() })"></tr>
               } @else {
-                <tr uiTableEmpty [columns]="columnCount()" icon="users" [title]="book.periodId ? 'No hay estudiantes en este curso' : 'No hay periodos en el año escolar'"></tr>
+                <tr uiTableEmpty [columns]="columnCount()" icon="users" [title]="book.periodId ? t('grid.noStudents') : t('grid.noPeriods')"></tr>
               }
             }
             @if (v.rows.length && !book.buckets.length) {
-              <tr uiTableEmpty [columns]="columnCount()" icon="clipboard-list" title="Aún no hay calificaciones en este periodo">
+              <tr uiTableEmpty [columns]="columnCount()" icon="clipboard-list" [title]="t('grid.noColumns')">
                 @if (book.canEdit) {
-                  <button uiButton size="sm" variant="primary" (click)="newGrade()">Nueva calificación</button>
+                  <button uiButton size="sm" variant="primary" (click)="newGrade()">{{ t('grid.newGrade') }}</button>
                 }
               </tr>
             }
@@ -484,7 +524,7 @@ let nextId = 0;
           @if (v.rows.length && book.buckets.length) {
             <tfoot>
               <tr>
-                <th scope="row" class="sticky left-0 z-10 bg-surface-1">Promedio del grupo</th>
+                <th scope="row" class="sticky left-0 z-10 bg-surface-1">{{ t('grid.groupAverage') }}</th>
                 @for (average of v.footer.columns; track $index) {
                   <td class="text-center type-num">{{ average === null ? '—' : (average | appNumber: 1 : 1) }}</td>
                 }
@@ -500,13 +540,13 @@ let nextId = 0;
     </div>
 
     @if (panel(); as p) {
-      <aside class="rounded-box border border-line bg-surface-1 p-4 lg:sticky lg:top-4" aria-label="Detalle de la celda">
+      <aside class="rounded-box border border-line bg-surface-1 p-4 lg:sticky lg:top-4" [attr.aria-label]="t('panel.label')">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <h3 class="font-semibold text-ink-strong">{{ p.student }}</h3>
             <p class="text-sm text-ink-muted">{{ p.column }} · {{ p.bucket }}</p>
           </div>
-          <button uiButton variant="ghost" size="sm" aria-label="Cerrar detalle" (click)="selected.set(null)">
+          <button uiButton variant="ghost" size="sm" [attr.aria-label]="t('panel.close')" (click)="selected.set(null)">
             <ui-icon name="x" />
           </button>
         </div>
@@ -515,50 +555,51 @@ let nextId = 0;
             {{ p.cell.excused ? 'EX' : p.cell.score === null ? '—' : (p.cell.score | appNumber: 1 : 1) }}
           </span>
           @if (p.cell.excused) {
-            <span uiBadge size="sm" tone="neutral">Exenta: no cuenta en el promedio</span>
+            <span uiBadge size="sm" tone="neutral">{{ t('panel.excused') }}</span>
           }
           @if (p.band) {
-            <span uiBadge size="sm" [tone]="p.band.tone">{{ p.band.label }}</span>
+            <span uiBadge size="sm" [tone]="p.band.tone">{{ t(p.band.key) }}</span>
           }
           @if (p.cell.published) {
-            <span uiBadge size="sm" tone="info">Publicada</span>
+            <span uiBadge size="sm" tone="info">{{ t('published') }}</span>
           } @else {
-            <span uiBadge size="sm">Borrador</span>
+            <span uiBadge size="sm">{{ t('draft') }}</span>
           }
         </p>
         <ui-field
-          label="Comentario"
+          [label]="t('panel.comment')"
           class="mt-3"
-          hint="Lo verán el estudiante y su familia cuando la calificación esté publicada. Máximo 500 caracteres."
+          [hint]="t('panel.commentHint')"
         >
           <textarea uiInput rows="3" maxlength="500" [value]="p.cell.comment" (input)="setComment(p.cell.key, $any($event.target).value)"></textarea>
         </ui-field>
         @if (p.cell.needsReason) {
-          <ui-field label="Motivo de este cambio" class="mt-3" hint="Si lo dejas vacío, al guardar se pedirá un motivo para todos los cambios.">
+          <ui-field [label]="t('panel.reason')" class="mt-3" [hint]="t('panel.reasonHint')">
             <input uiInput maxlength="300" [value]="p.cell.reason" (input)="setReason(p.cell.key, $any($event.target).value)" />
           </ui-field>
         }
-        <h4 class="mt-4 text-sm font-semibold text-ink-strong">Historial de cambios</h4>
+        <h4 class="mt-4 text-sm font-semibold text-ink-strong">{{ t('panel.history') }}</h4>
         @if (!p.cell.studentGradeId) {
-          <p class="mt-1 text-sm text-ink-muted">Sin cambios registrados.</p>
+          <p class="mt-1 text-sm text-ink-muted">{{ t('panel.noHistory') }}</p>
         } @else if (history.isLoading()) {
-          <p class="mt-1 text-sm text-ink-muted">Cargando…</p>
+          <p class="mt-1 text-sm text-ink-muted">{{ t('loading') }}</p>
         } @else if (history.error()) {
-          <p class="mt-1 text-sm text-error">No se pudo cargar el historial.</p>
+          <p class="mt-1 text-sm text-error" data-testid="history-failed">{{ historyError() }}</p>
+          <button uiButton size="sm" type="button" class="mt-2" (click)="history.reload()">{{ t('retry') }}</button>
         } @else {
-          <ol class="mt-2 flex flex-col gap-3" aria-label="Historial de cambios">
+          <ol class="mt-2 flex flex-col gap-3" [attr.aria-label]="t('panel.history')">
             @for (revision of history.value()?.revisions ?? []; track revision.id) {
               <li class="text-sm">
                 <p class="font-medium type-num text-ink-strong">
-                  {{ scoreText(revision.previousScore) }} → {{ revision.excused ? 'Exenta' : scoreText(revision.score) }}
+                  {{ scoreText(revision.previousScore) }} → {{ revision.excused ? t('panel.excusedRevision') : scoreText(revision.score) }}
                 </p>
                 <p class="text-ink">{{ revision.reason }}</p>
                 <p class="text-xs text-ink-muted">
-                  {{ revision.changedBy?.name ?? 'Usuario eliminado' }} · {{ revision.createdAt | appDate: 'dateTime' }}
+                  {{ revision.changedBy?.name ?? t('panel.deletedUser') }} · {{ revision.createdAt | appDate: 'dateTime' }}
                 </p>
               </li>
             } @empty {
-              <li class="text-sm text-ink-muted">Sin cambios registrados.</li>
+              <li class="text-sm text-ink-muted">{{ t('panel.noHistory') }}</li>
             }
           </ol>
         }
@@ -580,8 +621,10 @@ export default class GradebookGrid {
   #host = inject<ElementRef<HTMLElement>>(ElementRef);
   #unsaved = inject(UnsavedChanges);
   readonly #owner = `gradebook-${nextId++}`;
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.area(GRADEBOOK_TEXTS);
 
-  protected readonly status = STATUS;
+  protected readonly statusTone = STATUS_TONE;
   protected readonly periodState = PERIOD_STATE;
   protected readonly selectedPeriod = computed(() => {
     const book = this.loadedBook();
@@ -605,8 +648,17 @@ export default class GradebookGrid {
     return { url: `/api/v1/gradebook/${courseId}`, params };
   });
 
-  /** Nothing after a failed request, so that the table can draw its error row. */
-  private readonly loadedBook = computed(() => loaded(this.gradebook));
+  /** Stays while the same view is asked for again, and if that fails; gone if the API refuses it. */
+  private readonly loadedBook = lastLoaded(
+    () => JSON.stringify([this.courseId(), this.periodId(), this.classGroupId()]),
+    this.gradebook,
+  );
+
+  /** The texts of a refused cell, in the language on screen. */
+  private readonly cellTexts = computed(() => ({
+    language: this.i18n.language(),
+    commentTooLong: this.t('cellErrors.commentTooLong', { max: COMMENT_MAX }),
+  }));
 
   /** Unsaved cells of the view `key` (course, period, group). */
   protected readonly draft = signal<{ key: string; edits: Edits } | null>(null);
@@ -619,7 +671,7 @@ export default class GradebookGrid {
     const book = this.loadedBook();
     if (!book) return null;
     const draft = this.draft();
-    return applyEdits(book, draft?.key === viewKey(book) ? draft.edits : {});
+    return applyEdits(book, draft?.key === viewKey(book) ? draft.edits : {}, this.cellTexts());
   });
 
   protected readonly hasEdits = computed(() => Object.keys(this.draft()?.edits ?? {}).length > 0);
@@ -668,13 +720,15 @@ export default class GradebookGrid {
     }
     return null;
   });
+  /** Apart from the panel, which changes as the teacher types or switches language: the history is asked once. */
+  private readonly historyId = computed(() => this.panel()?.cell.studentGradeId ?? null);
   protected readonly history = httpResource<{ revisions: Revision[] }>(() => {
-    const id = this.panel()?.cell.studentGradeId;
+    const id = this.historyId();
     return id ? `/api/v1/gradebook/cells/${id}/history` : undefined;
   });
   protected readonly saveError = computed(() => {
     const state = this.saveState();
-    return state.kind === 'error' ? state.message : null;
+    return state.kind === 'error' ? this.failureText(state.failure) : null;
   });
 
   protected readonly columnCount = computed(() => {
@@ -683,20 +737,30 @@ export default class GradebookGrid {
   });
 
   protected readonly errorTitle = computed(() =>
-    this.forbidden() ? 'No tienes acceso a este libro de calificaciones' : 'No se pudo cargar el libro de calificaciones',
+    this.errorStatus() === 403 ? this.t('grid.noAccess') : this.t('grid.loadFailed'),
   );
 
-  /** BR-ASM-001.1: a 403 carries the API's reason ("Solo puedes calificar tus propios cursos"). */
-  protected readonly errorMessage = computed(() => {
-    const error = this.gradebook.error();
-    if (this.forbidden()) return (error as HttpErrorResponse).error?.message ?? 'Solo puedes calificar tus propios cursos';
-    return 'Revisa tu conexión e inténtalo de nuevo.';
-  });
+  /** BR-ASM-001.1: a 403 or 404 carries the API's reason; any other failure, plain words. */
+  protected readonly errorMessage = loadErrorText(
+    () => (isRefusal(this.gradebook.error()) ? this.gradebook.error() : undefined),
+    this.i18n.language,
+    () => {
+      const status = this.errorStatus();
+      if (status === 403) return this.t('grid.ownCoursesOnly');
+      return status === 404 ? this.t('grid.notFound') : this.t('checkConnection');
+    },
+  );
 
-  private readonly forbidden = computed(() => {
+  protected readonly historyError = loadErrorText(
+    () => (isRefusal(this.history.error()) ? this.history.error() : undefined),
+    this.i18n.language,
+    () => this.t('panel.historyFailed'),
+  );
+
+  private errorStatus(): number | null {
     const error = this.gradebook.error();
-    return error instanceof HttpErrorResponse && error.status === 403;
-  });
+    return error instanceof HttpErrorResponse ? error.status : null;
+  }
 
   constructor() {
     // A period the address names and the school doesn't have: the API's default instead.
@@ -788,7 +852,8 @@ export default class GradebookGrid {
     const book = this.loadedBook();
     const draft = this.draft();
     const view = this.view();
-    if (!book?.periodId || !draft || !view) return false;
+    // A second click while the first is on its way saves nothing more.
+    if (!book?.periodId || !draft || !view || this.saveState().kind === 'saving') return false;
     const cells = changedCells(book, draft.edits);
     if (!cells.length) return true;
 
@@ -796,13 +861,17 @@ export default class GradebookGrid {
     const needing = cellsNeedingReason(view);
     if (needing.length) {
       const answer = await firstValueFrom(
-        this.#modal.open<string | false, ReasonDialog>(ReasonDialog, { title: 'Motivo del cambio', data: { count: needing.length } }).closed,
+        this.#modal.open<string | false, ReasonDialog>(ReasonDialog, {
+          title: () => this.t('reasonDialog.title'),
+          data: { count: needing.length },
+        }).closed,
       );
       if (!answer) return false;
       reason = answer;
     }
 
     this.saveState.set({ kind: 'saving' });
+    const language = this.i18n.language();
     try {
       await firstValueFrom(
         this.#http.put(`/api/v1/gradebook/${book.course.id}/cells`, { periodId: book.periodId, ...(reason ? { reason } : {}), cells }),
@@ -812,12 +881,12 @@ export default class GradebookGrid {
       this.conflicts.set(new Set());
       this.restored.set(false);
       this.saveState.set({ kind: 'saved' });
-      this.#toast.showSuccess(needing.length ? 'Notas guardadas; los cambios a notas publicadas quedaron en el historial' : 'Notas guardadas como borrador');
+      this.#toast.showSuccess(needing.length ? this.t('grid.savedWithHistory') : this.t('grid.savedToast'));
       this.gradebook.reload();
       this.history.reload();
       return true;
     } catch (error) {
-      this.handleSaveError(error, draft.key);
+      this.handleSaveError(error, draft.key, language);
       return false;
     }
   }
@@ -828,7 +897,7 @@ export default class GradebookGrid {
    */
   protected async publish(): Promise<void> {
     const view = this.view();
-    if (!view || view.invalid) return;
+    if (!view || view.invalid || this.publishing() || this.saveState().kind === 'saving') return;
     if (view.changed && !(await this.save())) return;
 
     const book = this.loadedBook();
@@ -836,19 +905,24 @@ export default class GradebookGrid {
     if (!book || !drafts.length) return;
     const chosen = await firstValueFrom(
       this.#modal.open<string[] | false, PublishDialog>(PublishDialog, {
-        title: 'Publicar calificaciones',
+        title: () => this.t('publishDialog.title'),
         data: { columns: drafts.map((c) => ({ id: c.id, title: c.title, date: c.date, changed: this.#sessionColumns.has(c.id) })) },
       }).closed,
     );
-    if (!chosen || !chosen.length) return;
+    // Asked twice (a double click), one publication goes out.
+    if (!chosen || !chosen.length || this.publishing()) return;
 
     this.publishing.set(true);
+    const language = this.i18n.language();
     try {
       await firstValueFrom(this.#http.post(`/api/v1/gradebook/${book.course.id}/publish`, { gradeIds: chosen }));
-      this.#toast.showSuccess(chosen.length === 1 ? 'Calificación publicada' : `${chosen.length} calificaciones publicadas`);
+      this.#toast.showSuccess(
+        chosen.length === 1 ? this.t('grid.onePublished') : this.t('grid.manyPublished', { count: chosen.length }),
+      );
       this.gradebook.reload();
-    } catch {
-      this.saveState.set({ kind: 'error', message: 'No se pudieron publicar las calificaciones.' });
+    } catch (error) {
+      const apiText = refusalText(error, '');
+      this.saveState.set({ kind: 'error', failure: { key: 'grid.publishFailed', apiText, language } });
     } finally {
       this.publishing.set(false);
     }
@@ -869,16 +943,18 @@ export default class GradebookGrid {
     if (view && view.changed + view.invalid > 0) event.preventDefault();
   }
 
-  private handleSaveError(error: unknown, key: string): void {
+  private handleSaveError(error: unknown, key: string, language: Language): void {
+    const status = error instanceof HttpErrorResponse ? error.status : null;
     const body = error instanceof HttpErrorResponse ? (error.error as SaveRefusal | null) : null;
-    if (error instanceof HttpErrorResponse && error.status === 409) {
+    // A 409 with `cells` is another person's change; without them it says why itself (a closed period).
+    if (status === 409 && body?.cells) {
       // BR .7: keep the teacher's values, take the new `updatedAt` so a deliberate re-save goes through,
       // and reload so the grid shows what the other person saved.
-      const changed = new Set((body?.cells ?? []).map((c) => cellKey(c.gradeId, c.studentId)));
+      const changed = new Set(body.cells.map((c) => cellKey(c.gradeId, c.studentId)));
       const draft = this.draft();
       if (draft?.key === key) {
         const edits = { ...draft.edits };
-        for (const c of body?.cells ?? []) {
+        for (const c of body.cells) {
           const k = cellKey(c.gradeId, c.studentId);
           if (edits[k]) edits[k] = { ...edits[k], updatedAt: c.updatedAt ?? null };
         }
@@ -889,12 +965,16 @@ export default class GradebookGrid {
       this.gradebook.reload();
       return;
     }
-    if (error instanceof HttpErrorResponse && error.status === 400 && body?.message) {
-      const reasons = (body.cells ?? []).map((c) => c.reason).filter(Boolean);
-      this.saveState.set({ kind: 'error', message: reasons.length ? `${body.message}: ${[...new Set(reasons)].join(', ')}.` : `${body.message}.` });
-      return;
-    }
-    this.saveState.set({ kind: 'error', message: 'No se pudo guardar.' });
+    const apiText = refusalText(error, '');
+    const reasons = status === 400 ? [...new Set((body?.cells ?? []).flatMap((c) => c.reason ?? []))] : [];
+    this.saveState.set({ kind: 'error', failure: { key: 'grid.saveFailed', apiText, reasons, language } });
+  }
+
+  /** The API's reason while it is in the language on screen, else our own words. */
+  private failureText({ key, apiText, reasons, language }: Failure): string {
+    if (!apiText || language !== this.i18n.language()) return this.t(key);
+    if (reasons?.length) return this.t('grid.refusal', { message: apiText, reasons: reasons.join(', ') });
+    return /[.!?]$/.test(apiText) ? apiText : `${apiText}.`;
   }
 
   private savedCell(book: Gradebook, key: string) {
@@ -918,7 +998,7 @@ export default class GradebookGrid {
   /** FR-ASM-001.13: the CSV of this period and group, as saved (unsaved cells are not in it). */
   protected async exportCsv(): Promise<void> {
     const book = this.loadedBook();
-    if (!book) return;
+    if (!book || this.exporting()) return;
     const params: Record<string, string> = {};
     if (book.periodId) params['periodId'] = book.periodId;
     if (book.classGroups.length) params['classGroupId'] = this.groupValue(book.classGroupId);
@@ -927,7 +1007,7 @@ export default class GradebookGrid {
       const res = await firstValueFrom(
         this.#http.get(`/api/v1/gradebook/${book.course.id}/export`, { params, responseType: 'blob', observe: 'response' }),
       );
-      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'calificaciones.csv';
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? this.t('grid.csvName');
       const url = URL.createObjectURL(res.body as Blob);
       const link = document.createElement('a');
       link.href = url;
@@ -935,16 +1015,16 @@ export default class GradebookGrid {
       link.click();
       URL.revokeObjectURL(url);
       const unsaved = (this.view()?.changed ?? 0) + (this.view()?.invalid ?? 0);
-      if (unsaved) this.#toast.showSuccess('CSV descargado con las notas guardadas; tus cambios sin guardar no están incluidos');
+      if (unsaved) this.#toast.showSuccess(this.t('grid.exportedWithoutUnsaved'));
     } catch {
-      this.#toast.showError('No se pudo exportar el CSV');
+      this.#toast.showError(this.t('grid.exportFailed'));
     } finally {
       this.exporting.set(false);
     }
   }
 
   protected scoreText(value: number | null): string {
-    return value === null ? 'Sin nota' : formatScore(value);
+    return value === null ? this.t('panel.noScore') : formatScore(value);
   }
 
   /** "5 de julio" for a `YYYY-MM-DD` deadline. */
@@ -955,6 +1035,19 @@ export default class GradebookGrid {
   /** "10 de junio" for when the period was closed. */
   protected closedText(closedAt: string | null): string {
     return closedAt ? momentText(closedAt, this.formats.current()) : '';
+  }
+
+  protected stateText(state: PeriodState): string {
+    return this.t(STATE_KEY[state]);
+  }
+
+  protected statusText(status: GradebookStatus): string {
+    return GRADE_STATUS_LABELS[this.i18n.language()][status];
+  }
+
+  /** The students without a group are the app's own entry; a group's name is the school's. */
+  protected groupName(group: Gradebook['classGroups'][number]): string {
+    return group.id === null ? this.t('noGroup') : group.name;
   }
 
   protected groupValue(id: string | null): string {
@@ -970,7 +1063,7 @@ export default class GradebookGrid {
     if (!periodId) return;
     this.#modal
       .open(GradesForm, {
-        title: 'Nueva calificación',
+        title: () => this.t('grid.newGrade'),
         size: 'large',
         data: { courseId: this.courseId(), periodId },
       })

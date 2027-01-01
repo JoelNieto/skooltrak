@@ -1,6 +1,7 @@
+import { apiError } from '@/auth/errors';
 import { courseAverage } from '@/shared';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { cellChanged, recordRevisions, REASON_REQUIRED, validReason } from '../grades/grade-revisions';
+import { cellChanged, recordRevisions, validReason } from '../grades/grade-revisions';
 import { alertInBackground } from '../grades/homeroom-alerts';
 import { PrismaService } from '../prisma.service';
 import { CreateStudentGradeInput } from './dto/create-student-grade.input';
@@ -114,6 +115,6 @@ const toScore = (score: number | { toNumber(): number } | null | undefined): num
 
 function requireReason(reason: string | undefined): string {
   const why = validReason(reason);
-  if (!why) throw new BadRequestException(REASON_REQUIRED);
+  if (!why) throw new BadRequestException(apiError('grades.reasonRequired'));
   return why;
 }

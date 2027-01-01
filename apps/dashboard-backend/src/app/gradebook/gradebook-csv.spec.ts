@@ -33,6 +33,33 @@ describe('gradebookCsv', () => {
     ]);
   });
 
+  it('writes the headings and statuses in English with the same values @FR-LOC-001.13', () => {
+    const book = {
+      buckets: [
+        {
+          id: 'b',
+          name: 'Pruebas',
+          weight: 100,
+          columns: [{ id: 'g1', title: 'Taller', date: '', published: true, publishedAt: null, assignment: null, quiz: null }],
+        },
+      ],
+      rows: [
+        { student: student('Ana Pérez', '8-123-456'), cells: [cell(4.25)], average: 4.25, status: 'ON_TRACK' as const },
+        { student: student('Beto Ruiz', '8-222-333'), cells: [cell(null, true)], average: null, status: 'WATCH' as const },
+        { student: student('Dani Gil', '8-999-000'), cells: [cell(2)], average: 2, status: 'AT_RISK' as const },
+      ],
+    };
+    expect(gradebookCsv(book, 'en').split('\r\n')).toEqual([
+      'Student,ID number,Taller,Average,Status',
+      'Ana Pérez,8-123-456,4.3,4.3,On track',
+      'Beto Ruiz,8-222-333,EX,,Watch',
+      'Dani Gil,8-999-000,2.0,2.0,At risk',
+      '',
+    ]);
+    const values = (csv: string) => csv.split('\r\n').slice(1).map((line) => line.split(',').slice(0, -1));
+    expect(values(gradebookCsv(book, 'en'))).toEqual(values(gradebookCsv(book)));
+  });
+
   it("neutralises values a spreadsheet would run as a formula", () => {
     expect(csvField('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`);
     expect(csvField('-2')).toBe("'-2");
@@ -43,5 +70,6 @@ describe('gradebookCsv', () => {
       'calificaciones-matematicas-7-e2e-periodo-e2e-7-a-e2e.csv',
     );
     expect(gradebookCsvName(['Ciencias', null, undefined])).toBe('calificaciones-ciencias.csv');
+    expect(gradebookCsvName(['Ciencias', 'Periodo 1'], 'en')).toBe('grades-ciencias-periodo-1.csv');
   });
 });

@@ -1,6 +1,7 @@
 import {
   AppDatePipe,
   AppNumberPipe,
+  Alert,
   Badge,
   Breadcrumbs,
   Button,
@@ -18,12 +19,18 @@ import {
   UiRowActions,
 } from '#/ui';
 import { NgClass } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { HttpClient, httpResource } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { filter, switchMap } from 'rxjs';
+import { isRefusal } from '../communication/action-error';
+import { lastLoaded } from '../communication/last-loaded';
 import Auth from '../auth/auth';
+import { I18n } from '../core/i18n/i18n';
+import { loadErrorText } from '../core/load-error-text';
+import { GRADEBOOK_TEXTS } from '../gradebook/i18n/gradebook.texts';
+import { refusalText } from '../gradebook/refusal-text';
 import StudentGradeForm from './student-grade-form';
 
 type GradeDetail = {
@@ -58,6 +65,7 @@ type GradeDetail = {
   imports: [
     AppDatePipe,
     AppNumberPipe,
+    Alert,
     UiRowActions,
     Breadcrumbs,
     UiTable,
@@ -75,28 +83,38 @@ type GradeDetail = {
   ],
   template: `
     @defer {
-      @if (gradeResource.hasValue()) {
-        @let grade = gradeResource.value()!;
-        <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Calificaciones' }]" />
+      @if (loadedGrade()) {
+        @let grade = loadedGrade()!;
+        <ui-breadcrumbs [items]="[{ label: t('home'), link: '/' }, { label: t('grade.breadcrumb') }]" />
+        @if (gradeResource.error()) {
+          <div uiAlert tone="danger" class="mt-4" data-testid="reload-failed">
+            <ui-icon name="circle-alert" />
+            <span class="min-w-0 flex-1">
+              <strong class="block">{{ errorTitle() }}</strong>
+              {{ errorText() }}
+            </span>
+            <button uiButton size="sm" type="button" (click)="gradeResource.reload()">{{ t('retry') }}</button>
+          </div>
+        }
         <div uiCard class="mt-4">
           <div uiCardBody>
-            <div class="flex justify-between items-center">
+            <div class="flex flex-wrap justify-between items-center gap-2">
               <h1 class="text-xl font-semibold">{{ grade.title }}</h1>
               <div class="flex items-center gap-2" data-testid="grade-header">
                 <ui-row-actions
-                  [actions]="[{ id: 'delete', label: 'Eliminar', icon: 'trash-2', tone: 'danger' }]"
-                  triggerText="Más acciones"
+                  [actions]="[{ id: 'delete', label: t('grade.delete'), icon: 'trash-2', tone: 'danger' }]"
+                  [triggerText]="t('grade.moreActions')"
                   (action)="deleteGrade()"
                 />
                 @if (grade.published) {
                   <span uiBadge tone="success">
                     <ui-icon name="circle-check" />
-                    Publicada</span
+                    {{ t('published') }}</span
                   >
                 } @else {
-                  <button uiButton variant="primary" (click)="publishGrade()">
+                  <button uiButton variant="primary" [loading]="busy()" (click)="publishGrade()">
                     <ui-icon name="send" />
-                    Publicar
+                    {{ t('grade.publish') }}
                   </button>
                 }
               </div>
@@ -109,9 +127,9 @@ type GradeDetail = {
             </div>
             @if (grade.quizId && auth.hasPermission('MANAGE_QUIZZES')) {
               <p class="text-sm text-ink-muted" data-testid="grade-from-quiz">
-                Las notas vienen de un quiz.
+                {{ t('grade.fromQuiz') }}
                 <a class="link link-primary" [routerLink]="['/quizzes', grade.quizId]" [queryParams]="{ tab: 'results' }">
-                  Ver el quiz
+                  {{ t('grade.seeQuiz') }}
                 </a>
               </p>
             }
@@ -121,15 +139,15 @@ type GradeDetail = {
         </div>
         <div uiCard class="mt-4">
           <div uiCardBody>
-            <h3 uiCardTitle>Calificaciones</h3>
+            <h3 uiCardTitle>{{ t('grade.scores') }}</h3>
             <div class="overflow-x-auto w-full">
               <table uiTable class="w-full">
                 <thead>
                   <tr>
-                    <th>Nombre</th>
-                    <th class="text-center px-0 w-25">Calificacion</th>
-                    <th class="px-2!">Comentarios</th>
-                    <th>Actualizado</th>
+                    <th>{{ t('grade.name') }}</th>
+                    <th class="text-center px-0 w-25">{{ t('grade.score') }}</th>
+                    <th class="px-2!">{{ t('comments') }}</th>
+                    <th>{{ t('grade.updated') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -139,7 +157,7 @@ type GradeDetail = {
                         @if (group.classGroup) {
                           {{ group.classGroup.name }}
                         } @else {
-                          Sin grupo
+                          {{ t('noGroup') }}
                         }
                       </td>
                     </tr>
@@ -194,12 +212,9 @@ type GradeDetail = {
           </div>
         </div>
       } @else if (gradeResource.error()) {
-        <lib-error
-          (retry)="gradeResource.reload()"
-          [description]="$safeNavigationMigration(gradeResource.error()?.message)"
-        />
+        <lib-error (retry)="gradeResource.reload()" [title]="errorTitle()" [description]="errorText()" />
       }
-      @if (gradeResource.isLoading()) {
+      @if (gradeResource.isLoading() && !loadedGrade()) {
         <lib-loader />
       }
     } @loading (after 100ms; minimum 1s) {
@@ -218,12 +233,30 @@ export default class Grade {
   #toast = inject(Toast);
   protected readonly auth = inject(Auth);
   public gradeResource = httpResource<GradeDetail>(() => `/api/v1/grades/${this.id()}/with-course`);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.area(GRADEBOOK_TEXTS);
+  /** A publication or a deletion on its way: asked once. */
+  protected readonly busy = signal(false);
 
-  public metric = computed(() => this.gradeResource.value()?.course?.studyPlan?.gradeMetric);
+  /** Stays while the grade is asked for again, and if that fails. */
+  protected readonly loadedGrade = lastLoaded(() => this.id(), this.gradeResource);
+
+  protected readonly errorTitle = computed(() => {
+    const error = this.gradeResource.error();
+    if (!isRefusal(error)) return this.t('grade.loadFailed');
+    return (error as HttpErrorResponse).status === 403 ? this.t('grade.noAccess') : this.t('grade.notFound');
+  });
+  protected readonly errorText = loadErrorText(
+    () => (isRefusal(this.gradeResource.error()) ? this.gradeResource.error() : undefined),
+    this.i18n.language,
+    () => this.t('checkConnection'),
+  );
+
+  public metric = computed(() => this.loadedGrade()?.course?.studyPlan?.gradeMetric);
 
   /** Groups student grades by class group, with "Sin grupo" last. */
   public studentGradesByClassGroup = computed(() => {
-    const grade = this.gradeResource.value();
+    const grade = this.loadedGrade();
     if (!grade?.studentGrades?.length) return [];
     const studentGrades = grade.studentGrades;
     type StudentGrade = (typeof studentGrades)[number];
@@ -253,65 +286,74 @@ export default class Grade {
   });
 
   publishGrade() {
+    if (this.busy()) return;
     this.#confirmation
       .confirm({
-        title: 'Publicar calificacion',
-        message:
-          '¿Estás seguro de publicar esta calificacion? Esta calificacion se vera en el informe de calificaciones.',
+        title: this.t('grade.publishTitle'),
+        message: this.t('grade.publishConfirm'),
       })
       .pipe(
         filter((result) => result),
-        switchMap(() =>
-          this.#http.patch('/api/v1/grades', {
-            id: this.gradeResource.value()?.id ?? '',
+        switchMap(() => {
+          this.busy.set(true);
+          return this.#http.patch('/api/v1/grades', {
+            id: this.loadedGrade()?.id ?? '',
             published: true,
-          }),
-        ),
+          });
+        }),
       )
       .subscribe({
         next: () => {
+          this.busy.set(false);
           this.gradeResource.reload();
-          this.#toast.showSuccess('Calificacion publicada correctamente');
+          this.#toast.showSuccess(this.t('grade.publishedToast'));
         },
-        error: (error) => {
-          console.error(error);
-          this.#toast.showError('Error al publicar la calificacion');
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.#toast.showError(refusalText(error, this.t('grade.publishFailed')));
         },
       });
   }
 
   editGradeItem(studentGrade?: { id?: string; student?: unknown; score?: number | null; comments?: string | null }) {
     if (!studentGrade) return;
-    this.#modal.open(StudentGradeForm, {
-      data: {
-        studentGrade,
-        metric: this.metric(),
-        // BR-ASM-001.8: changing a published score asks for a reason.
-        published: !!this.gradeResource.value()?.published,
-      },
-      title: 'Editar calificacion',
-    });
+    this.#modal
+      .open(StudentGradeForm, {
+        data: {
+          studentGrade,
+          metric: this.metric(),
+          // BR-ASM-001.8: changing a published score asks for a reason.
+          published: !!this.loadedGrade()?.published,
+        },
+        title: () => this.t('grade.editTitle'),
+      })
+      .closed.subscribe((saved) => {
+        if (saved) this.gradeResource.reload();
+      });
   }
 
   deleteGrade() {
+    if (this.busy()) return;
     this.#confirmation
       .confirm({
-        title: 'Eliminar calificacion',
-        message: '¿Estás seguro de eliminar esta calificacion?',
+        title: this.t('grade.deleteTitle'),
+        message: this.t('grade.deleteConfirm'),
       })
       .pipe(
         filter((result: boolean) => result === true),
-        switchMap(() => this.#http.delete(`/api/v1/grades/${this.gradeResource.value()?.id ?? ''}`)),
+        switchMap(() => {
+          this.busy.set(true);
+          return this.#http.delete(`/api/v1/grades/${this.loadedGrade()?.id ?? ''}`);
+        }),
       )
       .subscribe({
         next: () => {
-          this.#router.navigate(['/courses', this.gradeResource.value()?.courseId]);
-          this.#toast.showSuccess('Calificacion eliminada correctamente');
+          this.#router.navigate(['/courses', this.loadedGrade()?.courseId]);
+          this.#toast.showSuccess(this.t('grade.deletedToast'));
         },
-
-        error: (error) => {
-          console.error(error);
-          this.#toast.showError('Error al eliminar la calificacion');
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.#toast.showError(refusalText(error, this.t('grade.deleteFailed')));
         },
       });
   }

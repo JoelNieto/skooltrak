@@ -58,7 +58,7 @@ test.describe('Columns linked to assignments @FR-ASM-001.11 @BR-ASM-001.11', () 
 
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Asignación').selectOption({ label: PROJECT });
-    await expect(dialog.getByLabel('Titulo')).toHaveValue(PROJECT);
+    await expect(dialog.getByRole('textbox', { name: 'Título' })).toHaveValue(PROJECT);
     await dialog.getByLabel('Tipo').selectOption({ label: data.grade.bucket });
     await dialog.getByRole('button', { name: 'Guardar' }).click();
 

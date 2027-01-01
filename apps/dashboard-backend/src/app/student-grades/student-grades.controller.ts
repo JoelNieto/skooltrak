@@ -15,7 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { canSeeStudent, GradeAccessService, MOVE_DENIED } from '../grades/grade-access.service';
+import { canSeeStudent, GradeAccessService } from '../grades/grade-access.service';
 import { CreateStudentGradeInput } from './dto/create-student-grade.input';
 import { UpdateStudentGradeInput } from './dto/update-student-grade.input';
 import { StudentGradesService } from './student-grades.service';
@@ -70,7 +70,7 @@ export class StudentGradesController {
     @Query('courseId') courseId: string,
     @Query('periodId') periodId: string,
   ) {
-    if (!studentId || !courseId) throw new BadRequestException('studentId and courseId are required');
+    if (!studentId || !courseId) throw new BadRequestException(apiError('grades.studentAndCourseRequired'));
     await this.access.assertCanReadStudent(req.user, courseId, studentId);
     return this.studentGradesService.getAverageScoreForStudent(courseId, periodId, studentId);
   }
@@ -92,7 +92,7 @@ export class StudentGradesController {
     await this.access.assertCanWriteCourse(req.user, ref.grade.courseId);
     const { gradeId, studentId } = updateStudentGradeInput;
     if ((gradeId && gradeId !== ref.gradeId) || (studentId && studentId !== ref.studentId)) {
-      throw new BadRequestException(MOVE_DENIED);
+      throw new BadRequestException(apiError('grades.moveDenied'));
     }
     await this.access.assertPeriodWritable(req.user, ref.grade.periodId, ref.grade.courseId);
     return this.studentGradesService.update(ref.id, updateStudentGradeInput, ref.grade.published, req.user?.userId ?? null);

@@ -573,6 +573,9 @@ export const en: Translation = {
     orders: 'My orders',
     order: 'Order',
   },
+  gradebookTitles: {
+    grade: 'Grade',
+  },
   financeTitles: {
     pay: 'Pay',
     receipt: 'Receipt',

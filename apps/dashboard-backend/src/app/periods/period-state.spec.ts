@@ -2,12 +2,11 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
+import { apiError } from '@/auth/errors';
 import {
   assertPeriodWritable,
   canWriteGrades,
   gradeDeadline,
-  periodClosedMessage,
-  periodLockedMessage,
   periodState,
 } from './period-state';
 
@@ -92,9 +91,7 @@ describe('assertPeriodWritable', () => {
     await expect(attempt).rejects.toThrow(
       'El periodo Trimestre 2 ya no admite cambios. Pide a la administración que lo modifique.',
     );
-    expect(periodLockedMessage('Trimestre 2')).toBe(
-      'El periodo Trimestre 2 ya no admite cambios. Pide a la administración que lo modifique.',
-    );
+    await expect(attempt).rejects.toMatchObject({ response: apiError('grades.periodLocked', { period: 'Trimestre 2' }) });
   });
 
   it('reads the date in the school timezone, not the server one', async () => {
@@ -128,7 +125,9 @@ describe('assertPeriodWritable', () => {
       await expect(attempt).rejects.toBeInstanceOf(ConflictException);
       await expect(attempt).rejects.toThrow('El periodo Trimestre 2 está cerrado');
     }
-    expect(periodClosedMessage('Trimestre 2')).toBe('El periodo Trimestre 2 está cerrado');
+    await expect(assertPeriodWritable(closed, admin, 'P1', 'S1')).rejects.toMatchObject({
+      response: apiError('grades.periodClosed', { period: 'Trimestre 2' }),
+    });
   });
 
   it('reads the closure of this school and period', async () => {

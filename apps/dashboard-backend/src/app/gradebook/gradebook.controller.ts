@@ -44,7 +44,14 @@ export class GradebookController {
     @Query('periodId') periodId?: string,
     @Query('classGroupId') classGroupId?: string,
   ): Promise<string> {
-    const { filename, csv } = await this.gradebook.exportCsv(req.user, courseId, { periodId, classGroupId });
+    // BR-LOC-001.11: headings and file name depend on the header; appended, so CORS's `Vary: Origin` stays.
+    res.vary('Accept-Language');
+    const { filename, csv } = await this.gradebook.exportCsv(
+      req.user,
+      courseId,
+      { periodId, classGroupId },
+      req.headers['accept-language'],
+    );
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Cache-Control', 'no-store');

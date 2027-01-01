@@ -1,10 +1,15 @@
-import { Card, CardBody, EmptyState, Icon, Loader, PageHeader, UiField, UiSelect } from '#/ui';
+import { Card, CardBody, EmptyState, Icon, Loader, PageHeader, UiField, UiSelect, UiTable, UiTableError } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { isRefusal } from '../communication/action-error';
+import { lastLoaded } from '../communication/last-loaded';
+import { I18n } from '../core/i18n/i18n';
+import { loadErrorText } from '../core/load-error-text';
 import { Router, RouterLink } from '@angular/router';
 import Store from '../core/store';
 import GradebookGrid from './gradebook-grid';
+import { GRADEBOOK_TEXTS } from './i18n/gradebook.texts';
 
 /** `GET /api/v1/gradebook/courses` (FR-ASM-001.1). Last graded first. */
 interface GradebookCourses {
@@ -18,32 +23,37 @@ interface GradebookCourses {
  */
 @Component({
   selector: 'app-gradebook-page',
-  imports: [Card, CardBody, EmptyState, FormsModule, GradebookGrid, Icon, Loader, PageHeader, RouterLink, UiField, UiSelect],
+  imports: [Card, CardBody, EmptyState, FormsModule, GradebookGrid, Icon, Loader, PageHeader, RouterLink, UiField, UiSelect, UiTable, UiTableError],
   template: `
     <lib-page-header
-      title="Libro de calificaciones"
-      [subtitle]="selected()?.name ?? 'Notas de tus cursos por periodo y grupo.'"
-      [breadcrumbs]="[{ label: 'Inicio', link: '/' }, { label: 'Libro de calificaciones' }]"
+      [title]="t('page.title')"
+      [subtitle]="selected()?.name ?? t('page.subtitle')"
+      [breadcrumbs]="[{ label: t('home'), link: '/' }, { label: t('page.title') }]"
     />
 
-    @if (courses.isLoading()) {
+    @if (!loadedCourses() && courses.error()) {
+      <div uiCard>
+        <table uiTable>
+          <tbody>
+            <tr
+              uiTableError
+              [columns]="1"
+              [title]="t('page.loadFailed')"
+              [description]="loadError()"
+              [retryLabel]="t('retry')"
+              (retry)="courses.reload()"
+            ></tr>
+          </tbody>
+        </table>
+      </div>
+    } @else if (!loadedCourses()) {
       <lib-loader />
-    } @else if (courses.error()) {
-      <lib-empty-state
-        title="No se pudieron cargar tus cursos"
-        description="Inténtalo de nuevo más tarde."
-        icon="circle-alert"
-      />
     } @else if (!list().length) {
-      <lib-empty-state
-        title="No tienes cursos asignados"
-        description="Cuando te asignen un curso, podrás calificarlo aquí."
-        icon="book-open"
-      />
+      <lib-empty-state [title]="t('page.noCourses')" [description]="t('page.noCoursesText')" icon="book-open" />
     } @else if (selected(); as course) {
       <div uiCard>
         <div uiCardBody>
-          <ui-field label="Curso" class="mb-4 w-72">
+          <ui-field [label]="t('page.course')" class="mb-4 w-72 max-w-full">
             <select uiSelect [ngModel]="course.id" (ngModelChange)="open($event)">
               @for (option of list(); track option.id) {
                 <option [value]="option.id">{{ option.name }}</option>
@@ -56,8 +66,8 @@ interface GradebookCourses {
     } @else {
       <div uiCard>
         <div uiCardBody>
-          <h2 class="type-heading-sm text-ink-strong">Elige un curso</h2>
-          <ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Tus cursos">
+          <h2 class="type-heading-sm text-ink-strong">{{ t('page.chooseCourse') }}</h2>
+          <ul class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" [attr.aria-label]="t('page.yourCourses')">
             @for (option of list(); track option.id) {
               <li>
                 <a
@@ -83,6 +93,8 @@ export default class GradebookPage {
   public readonly period = input<string>();
   #store = inject(Store);
   #router = inject(Router);
+  readonly #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(GRADEBOOK_TEXTS);
 
   public readonly courses = httpResource<GradebookCourses>(() => {
     const schoolId = this.#store.currentSchoolId();
@@ -90,7 +102,15 @@ export default class GradebookPage {
     return { url: '/api/v1/gradebook/courses', params: { schoolId } };
   });
 
-  protected readonly list = computed(() => this.courses.value()?.courses ?? []);
+  /** Stays while a later request for the same school is made, or fails. */
+  protected readonly loadedCourses = lastLoaded(() => this.#store.currentSchoolId() ?? '', this.courses);
+  protected readonly loadError = loadErrorText(
+    () => (isRefusal(this.courses.error()) ? this.courses.error() : undefined),
+    this.#i18n.language,
+    () => this.t('checkConnection'),
+  );
+
+  protected readonly list = computed(() => this.loadedCourses()?.courses ?? []);
 
   /** The course in the URL, else the one graded last; none on a first visit (picker). */
   protected readonly selected = computed(() => {

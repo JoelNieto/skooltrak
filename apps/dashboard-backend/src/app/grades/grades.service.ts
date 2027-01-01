@@ -1,9 +1,9 @@
 import { resolveLanguage, sendGradePublishedEmail } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { buildAppLink, courseAverage } from '@/shared';
 import { errorSummary } from '../error-summary';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
-import { ASSIGNMENT_TAKEN } from './grade-access.service';
 import { alertInBackground } from './homeroom-alerts';
 import { enrolledIn } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
@@ -260,7 +260,7 @@ async function uniqueLink<T>(write: () => Promise<T>): Promise<T> {
     return await write();
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && !JSON.stringify(error.meta ?? {}).includes('quizId')) {
-      throw new ConflictException(ASSIGNMENT_TAKEN);
+      throw new ConflictException(apiError('grades.assignmentTaken'));
     }
     throw error;
   }

@@ -4,6 +4,7 @@ import { COMMON_ERRORS } from './common';
 import { COMMUNICATION_ERRORS } from './communication';
 import { FAMILY_ERRORS } from './family';
 import { FINANCE_ERRORS } from './finance';
+import { GRADE_ERRORS } from './grades';
 import { ONBOARDING_ERRORS } from './onboarding';
 import { STORE_ERRORS } from './store';
 import type { ErrorNamespace } from './types';
@@ -22,6 +23,7 @@ export const ERROR_CATALOG = {
   communication: COMMUNICATION_ERRORS,
   family: FAMILY_ERRORS,
   finance: FINANCE_ERRORS,
+  grades: GRADE_ERRORS,
   onboarding: ONBOARDING_ERRORS,
   store: STORE_ERRORS,
   users: USER_ERRORS,

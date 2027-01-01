@@ -1,12 +1,13 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { } from '@nestjs/common';
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
+import { apiError } from '@/auth/errors';
 import { Perm, PERMISSIONS_KEY } from '@/auth';
 import { Prisma } from '@generated/prisma';
-import { WRITE_DENIED, GradeAccessService } from '../grades/grade-access.service';
+import { GradeAccessService } from '../grades/grade-access.service';
 import { GradebookController } from './gradebook.controller';
-import { GROUP_INVALID, GradebookService, NO_GROUP, PERIOD_INVALID, SCHOOL_DENIED } from './gradebook.service';
+import { GradebookService, NO_GROUP } from './gradebook.service';
 
 /**
  * ASM-001-S02 — the read-only gradebook (FR-ASM-001.1, .2, .3, .5; BR .1, .4, .5, .6). Runs the
@@ -312,10 +313,8 @@ describe('GradebookService (ASM-001-S02)', () => {
 
     it('refuses a period of another year and a group that is not on the roster', async () => {
       const { service } = setup();
-      await expect(service.gradebook(teacher, 'C1', { periodId: 'OLD' })).rejects.toThrow(new BadRequestException(PERIOD_INVALID));
-      await expect(service.gradebook(teacher, 'C1', { classGroupId: 'G-elsewhere' })).rejects.toThrow(
-        new BadRequestException(GROUP_INVALID),
-      );
+      await expect(service.gradebook(teacher, 'C1', { periodId: 'OLD' })).rejects.toMatchObject({ status: 400, response: apiError('family.periodNotCurrentYear') });
+      await expect(service.gradebook(teacher, 'C1', { classGroupId: 'G-elsewhere' })).rejects.toMatchObject({ status: 400, response: apiError('grades.groupInvalid') });
     });
 
     it('has no status bands without a grade metric', async () => {
@@ -327,8 +326,8 @@ describe('GradebookService (ASM-001-S02)', () => {
 
     it("refuses another teacher's course and another organization's @BR-ASM-001.1", async () => {
       const { service } = setup();
-      await expect(service.gradebook(teacher2, 'C1', {})).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
-      await expect(service.gradebook(otherAdmin, 'C1', {})).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
+      await expect(service.gradebook(teacher2, 'C1', {})).rejects.toMatchObject({ status: 403, response: apiError('grades.writeDenied') });
+      await expect(service.gradebook(otherAdmin, 'C1', {})).rejects.toMatchObject({ status: 403, response: apiError('grades.writeDenied') });
       await expect(service.gradebook(admin, 'C1', {})).resolves.toMatchObject({ classGroupId: 'G7A' });
     });
   });
@@ -348,7 +347,7 @@ describe('GradebookService (ASM-001-S02)', () => {
 
     it("refuses another organization's school", async () => {
       const { service } = setup();
-      await expect(service.courses(teacher, 'SCH9')).rejects.toThrow(new ForbiddenException(SCHOOL_DENIED));
+      await expect(service.courses(teacher, 'SCH9')).rejects.toMatchObject({ status: 403, response: apiError('access.schoolDenied') });
     });
   });
 
@@ -364,7 +363,7 @@ describe('GradebookService (ASM-001-S02)', () => {
 
     it("refuses another teacher's course @BR-ASM-001.1", async () => {
       const { service } = setup();
-      await expect(service.exportCsv(teacher2, 'C1', {})).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
+      await expect(service.exportCsv(teacher2, 'C1', {})).rejects.toMatchObject({ status: 403, response: apiError('grades.writeDenied') });
     });
   });
 });

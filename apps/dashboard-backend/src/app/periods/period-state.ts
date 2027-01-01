@@ -1,10 +1,10 @@
 import { AuthUserContext } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
 import { isAdminUser } from '../grades/admin-role';
 import { addDays, schoolLocalTime, utcDate } from '../home/home-time';
 import { PrismaService } from '../prisma.service';
-import { PERIOD_NOT_FOR_SCHOOL } from './school-periods';
 
 /**
  * The state of a period for one school (ASM-002, BR-ASM-002.1).
@@ -20,13 +20,6 @@ export const DEFAULT_GRACE_DAYS = 5;
 type Db = PrismaService | Prisma.TransactionClient;
 
 const ymd = (date: Date | string): string => (typeof date === 'string' ? date.slice(0, 10) : date.toISOString().slice(0, 10));
-
-/** BR-ASM-002.2: 409 shown to non-admins writing grades of a period that is not open. */
-export const periodLockedMessage = (periodName: string) =>
-  `El periodo ${periodName} ya no admite cambios. Pide a la administración que lo modifique.`;
-
-/** BR-ASM-002.3: 409 for everyone, admins included, writing grades of a closed period. */
-export const periodClosedMessage = (periodName: string) => `El periodo ${periodName} está cerrado`;
 
 /** The last day (`YYYY-MM-DD`) a teacher may grade the period: its end date plus the grace days. */
 export function gradeDeadline(period: { endDate: Date | string }, graceDays: number): string {
@@ -69,10 +62,10 @@ export async function assertPeriodWritable(
     prisma.school.findUnique({ where: { id: schoolId }, select: { timezone: true, gradeGraceDays: true } }),
     prisma.schoolPeriodClosure.findUnique({ where: { schoolId_periodId: { schoolId, periodId } }, select: { id: true } }),
   ]);
-  if (!period) throw new BadRequestException(PERIOD_NOT_FOR_SCHOOL);
-  if (!school) throw new NotFoundException('Escuela no encontrada');
+  if (!period) throw new BadRequestException(apiError('grades.periodNotForSchool'));
+  if (!school) throw new NotFoundException(apiError('access.schoolNotFound'));
   const today = schoolLocalTime(now, school.timezone).date;
   const state = periodState(period, school.gradeGraceDays, today, closure);
-  if (state === 'CLOSED') throw new ConflictException(periodClosedMessage(period.name));
-  if (!canWriteGrades(user, state)) throw new ConflictException(periodLockedMessage(period.name));
+  if (state === 'CLOSED') throw new ConflictException(apiError('grades.periodClosed', { period: period.name }));
+  if (!canWriteGrades(user, state)) throw new ConflictException(apiError('grades.periodLocked', { period: period.name }));
 }

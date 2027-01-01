@@ -1,3 +1,4 @@
+import { apiError } from '@/auth/errors';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
 import { PrismaService } from '../prisma.service';
@@ -16,7 +17,6 @@ export interface EffectivePeriod {
 
 export const PERIOD_DATES_INVALID = 'La fecha de inicio debe ser anterior o igual a la fecha de fin';
 export const PERIOD_OVERLAP = 'El periodo se solapa con';
-export const PERIOD_NOT_FOR_SCHOOL = 'El periodo no corresponde al calendario del colegio';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -86,12 +86,12 @@ export async function usesCustomPeriods(prisma: Db, schoolId: string, year: numb
  */
 export async function assertPeriodForSchool(prisma: Db, periodId: string, schoolId: string): Promise<void> {
   const period = await prisma.period.findUnique({ where: { id: periodId }, select: { year: true, schoolId: true } });
-  if (!period) throw new BadRequestException(PERIOD_NOT_FOR_SCHOOL);
+  if (!period) throw new BadRequestException(apiError('grades.periodNotForSchool'));
   if (period.schoolId !== null) {
-    if (period.schoolId !== schoolId) throw new BadRequestException(PERIOD_NOT_FOR_SCHOOL);
+    if (period.schoolId !== schoolId) throw new BadRequestException(apiError('grades.periodNotForSchool'));
     return;
   }
-  if (await usesCustomPeriods(prisma, schoolId, period.year)) throw new BadRequestException(PERIOD_NOT_FOR_SCHOOL);
+  if (await usesCustomPeriods(prisma, schoolId, period.year)) throw new BadRequestException(apiError('grades.periodNotForSchool'));
 }
 
 /** 400 unless start ≤ end. */

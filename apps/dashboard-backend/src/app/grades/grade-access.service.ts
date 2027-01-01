@@ -16,14 +16,9 @@ import { isAdminUser } from './admin-role';
  *   see published grades only, and only their own, their linked children's or their homeroom
  *   group's rows (ACA-001 BR .16).
  */
-export const WRITE_DENIED = 'Solo puedes calificar tus propios cursos';
 export const READ_DENIED = errorText('family.gradesDenied');
-export const UNPUBLISH_DENIED = 'Solo un administrador puede despublicar calificaciones';
-export const NOT_ENROLLED = 'El estudiante no pertenece a este curso';
-export const MOVE_DENIED = 'No se puede mover una calificación a otro curso o estudiante';
-export const BUCKET_MISMATCH = 'La ponderación no pertenece a este curso';
-export const ASSIGNMENT_MISMATCH = 'La asignación no pertenece a este curso';
-export const ASSIGNMENT_TAKEN = 'Esta asignación ya tiene una calificación';
+export const MOVE_DENIED = errorText('grades.moveDenied');
+export const ASSIGNMENT_TAKEN = errorText('grades.assignmentTaken');
 
 /** What the caller may see in one course. `studentIds: null` means every student (staff). */
 export interface CourseReadScope {
@@ -46,10 +41,10 @@ export class GradeAccessService {
   async assertCanWriteCourse(user: AuthUserContext | undefined, courseId: string): Promise<void> {
     const { userId, organizationId } = this.requireOrganization(user);
     const course = await this.course(courseId);
-    if (course.organizationId !== organizationId) throw new ForbiddenException(WRITE_DENIED);
+    if (course.organizationId !== organizationId) throw new ForbiddenException(apiError('grades.writeDenied'));
     if (this.isAdmin(user)) return;
     if (!(await this.teachesCourse(userId, organizationId, course))) {
-      throw new ForbiddenException(WRITE_DENIED);
+      throw new ForbiddenException(apiError('grades.writeDenied'));
     }
   }
 
@@ -165,7 +160,7 @@ export class GradeAccessService {
   /** Throws 403 when a non-admin tries to unpublish a published grade (BR-ASM-001.9). */
   assertCanChangePublished(user: AuthUserContext | undefined, wasPublished: boolean, published?: boolean): void {
     if (wasPublished && published === false && !this.isAdmin(user)) {
-      throw new ForbiddenException(UNPUBLISH_DENIED);
+      throw new ForbiddenException(apiError('grades.unpublishDenied'));
     }
   }
 
@@ -196,7 +191,7 @@ export class GradeAccessService {
   /** A grade's bucket must belong to the same course (400 otherwise). */
   async assertBucketInCourse(bucketId: string, courseId: string): Promise<void> {
     const found = await this.prisma.gradeBucket.count({ where: { id: bucketId, courseId } });
-    if (!found) throw new BadRequestException(BUCKET_MISMATCH);
+    if (!found) throw new BadRequestException(apiError('grades.bucketMismatch'));
   }
 
   /** A grade's period must be one the course's school uses (its own or the global ones; 400 otherwise). */
@@ -219,8 +214,8 @@ export class GradeAccessService {
       where: { id: assignmentId },
       select: { courseId: true, title: true, date: true, grade: { select: { id: true } } },
     });
-    if (!assignment || assignment.courseId !== courseId) throw new BadRequestException(ASSIGNMENT_MISMATCH);
-    if (assignment.grade && assignment.grade.id !== gradeId) throw new ConflictException(ASSIGNMENT_TAKEN);
+    if (!assignment || assignment.courseId !== courseId) throw new BadRequestException(apiError('grades.assignmentMismatch'));
+    if (assignment.grade && assignment.grade.id !== gradeId) throw new ConflictException(apiError('grades.assignmentTaken'));
     return { title: assignment.title, date: assignment.date };
   }
 
@@ -228,7 +223,7 @@ export class GradeAccessService {
   async assertStudentEnrolled(courseId: string, studentId: string): Promise<void> {
     const course = await this.course(courseId);
     const found = await this.prisma.student.count({ where: { ...enrolledIn(course), id: studentId } });
-    if (!found) throw new BadRequestException(NOT_ENROLLED);
+    if (!found) throw new BadRequestException(apiError('grades.notEnrolled'));
   }
 
   private limitedTo(courseId: string, students: { id: string }[]): CourseReadScope {

@@ -1,6 +1,6 @@
 import { assignmentsEn } from './i18n/assignments.en';
 import { assignmentsEs } from './i18n/assignments.es';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpBackend, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
@@ -21,6 +21,8 @@ const ID = 'cmasg0000000000000000001';
 const ONE = `/api/v1/assignments/${ID}`;
 const BY_KEY = '/api/v1/assignments/by-key/ESP7-3';
 const MINE = '/api/v1/assignment-submissions/mine';
+const OWN_TEACHER = '/api/v1/teachers/me';
+const LIST = `/api/v1/assignment-submissions/students-for-assignment/${ID}`;
 const detail = {
   id: ID,
   key: 'ESP7-3',
@@ -29,7 +31,7 @@ const detail = {
   type: 'HOMEWORK',
   date: '2026-12-30T17:00:00Z',
   requireSubmission: true,
-  course: { id: 'cmcrs0000000000000000001', name: 'Español 7°', color: 'BLUE' },
+  course: { id: 'cmcrs0000000000000000001', name: 'Español 7°', color: 'BLUE', teacherId: 't1' },
   teacher: { firstName: 'Ana', fatherName: 'Pérez', userId: 'u1' },
   dates: [
     { id: 'd1', date: '2026-12-30T17:00:00Z', classGroup: { id: 'g1', name: '7°A' } },
@@ -40,7 +42,7 @@ const detail = {
 
 describe('Assignment, the screen', () => {
   let fixture: ComponentFixture<Assignment>;
-  let role: 'STUDENT' | 'TEACHER';
+  let role: 'STUDENT' | 'TEACHER' | 'ADMIN';
   const toast = { showSuccess: vi.fn(), showError: vi.fn() };
   const text = () => screenText(fixture.nativeElement);
   const shows = (...expected: string[]) => {
@@ -55,7 +57,8 @@ describe('Assignment, the screen', () => {
     await block.render(DeferBlockState.Complete);
     await serve(fixture, {
       [MINE]: null,
-      '/api/v1/assignment-submissions/by-assignment/cmasg0000000000000000001': [],
+      [LIST]: [],
+      [OWN_TEACHER]: { id: 't1' },
       ...answers,
     });
   };
@@ -74,7 +77,8 @@ describe('Assignment, the screen', () => {
         {
           provide: Auth,
           useValue: {
-            isAdmin: signal(false),
+            isAdmin: () => role === 'ADMIN',
+            user: signal({ id: 'u1' }),
             isTeacher: () => role === 'TEACHER',
             isStudent: () => role === 'STUDENT',
             isParent: signal(false),
@@ -143,6 +147,46 @@ describe('Assignment, the screen', () => {
 
     await render({ [ONE]: { ...detail, requireSubmission: false } });
     shows('Sin entrega en línea', 'Responde las dudas de los estudiantes en el canal de la asignación.');
+  });
+
+  describe('the submissions section', () => {
+    const section = () => (fixture.nativeElement as Element).querySelector('app-assignment-submissions-list');
+    /** The list requests made while rendering with these answers. */
+    const renderAndCountListRequests = async (answers?: Record<string, unknown>) => {
+      const open = vi.spyOn(TestBed.inject(HttpBackend), 'handle');
+      await render({ [ONE]: detail, ...answers });
+      return open.mock.calls.filter(([request]) => request.url === LIST).length;
+    };
+
+    it('is shown to an admin', async () => {
+      role = 'ADMIN';
+      expect(await renderAndCountListRequests({ [OWN_TEACHER]: new Failure(404) })).toBe(1);
+      expect(section()).not.toBeNull();
+    });
+
+    it('is shown to the course’s own teacher', async () => {
+      role = 'TEACHER';
+      expect(await renderAndCountListRequests()).toBe(1);
+      expect(section()).not.toBeNull();
+    });
+
+    it('is not shown or requested for another teacher', async () => {
+      role = 'TEACHER';
+      expect(await renderAndCountListRequests({ [OWN_TEACHER]: { id: 't2' } })).toBe(0);
+      expect(section()).toBeNull();
+      shows('Lectura del capítulo 3');
+    });
+
+    it('is not shown or requested while the caller’s teacher profile is unknown', async () => {
+      role = 'TEACHER';
+      expect(await renderAndCountListRequests({ [OWN_TEACHER]: new Failure(404) })).toBe(0);
+      expect(section()).toBeNull();
+    });
+
+    it('is not shown or requested for a student', async () => {
+      expect(await renderAndCountListRequests()).toBe(0);
+      expect(section()).toBeNull();
+    });
   });
 
   it('says a key was not found, in Spanish', async () => {

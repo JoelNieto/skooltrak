@@ -1,3 +1,4 @@
+import type { AuthenticatedRequest } from '@/auth';
 import { apiError } from '@/auth/errors';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -13,6 +14,7 @@ import {
 import { REQUEST } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
+import { AssignmentAccessService } from '../assignments/assignment-access.service';
 import { ACTIVE_ENROLLMENT, enrolledIn } from '../courses/course-roster';
 import { PrismaService } from '../prisma.service';
 import {
@@ -28,14 +30,24 @@ type AuthUserContext = {
 
 const ADMIN_ROLES = ['ORG_ADMIN', 'ADMIN', 'SYSADMIN'];
 
+/** What the screens show of a submission: never its storage key, nor whole related rows. */
+const SUBMISSION_SELECT = {
+  id: true,
+  submittedAt: true,
+  reviewedAt: true,
+  file: { select: { id: true, name: true, mimeType: true, size: true } },
+} satisfies Prisma.AssignmentSubmissionSelect;
+
+/** What a reviewer's list shows of a student. */
+const STUDENT_SELECT = {
+  id: true,
+  firstName: true,
+  fatherName: true,
+  motherName: true,
+} satisfies Prisma.StudentSelect;
+
 @Injectable({ scope: Scope.REQUEST })
 export class AssignmentSubmissionsService {
-  private readonly submissionInclude: Prisma.AssignmentSubmissionInclude = {
-    assignment: { include: { course: true, teacher: true } },
-    student: true,
-    file: true,
-  };
-
   private readonly logger = new Logger(AssignmentSubmissionsService.name);
 
   private storageClient?: { client: S3Client; bucket: string };
@@ -43,7 +55,8 @@ export class AssignmentSubmissionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
-    @Inject(REQUEST) private readonly request: Request
+    @Inject(REQUEST) private readonly request: Request,
+    private readonly access: AssignmentAccessService
   ) {}
 
   /**
@@ -188,7 +201,7 @@ export class AssignmentSubmissionsService {
           studentId: student.id,
           fileId: file.id,
         },
-        include: this.submissionInclude,
+        select: SUBMISSION_SELECT,
       });
 
       return submission;
@@ -217,96 +230,45 @@ export class AssignmentSubmissionsService {
           studentId: student.id,
         },
       },
-      include: this.submissionInclude,
+      select: SUBMISSION_SELECT,
     });
   }
 
   async getSubmissionsByAssignment(assignmentId: string) {
-    const { userId, organizationId } = this.getUserContext();
-    if (!organizationId) {
-      throw new ForbiddenException(apiError('access.organizationRequired'));
-    }
+    await this.reviewableAssignment(assignmentId);
 
-    // Verify user is a teacher or admin
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      include: { role: true, teacher: true },
-    });
-
-    const isTeacherOrAdmin =
-      user?.role?.name === 'ADMIN' ||
-      user?.role?.name === 'ORG_ADMIN' ||
-      user?.role?.name === 'TEACHER';
-
-    if (!isTeacherOrAdmin) {
-      throw new ForbiddenException(apiError('work.submissionsStaffOnly'));
-    }
-
-    // Verify assignment exists and user has access
-    const assignment = await this.prisma.assignment.findFirst({
-      where: {
-        id: assignmentId,
-        course: { organizationId },
-      },
-      select: { id: true },
-    });
-
-    if (!assignment) {
-      throw new NotFoundException(apiError('work.assignmentNotFound'));
-    }
-
-    // Get all submissions for this assignment
-    const submissions = await this.prisma.assignmentSubmission.findMany({
+    return this.prisma.assignmentSubmission.findMany({
       where: { assignmentId },
-      include: this.submissionInclude,
+      select: { ...SUBMISSION_SELECT, student: { select: STUDENT_SELECT } },
     });
-
-    return submissions;
   }
 
   async getStudentsForAssignment(assignmentId: string) {
-    const { userId, organizationId } = this.getUserContext();
-    if (!organizationId) {
-      throw new ForbiddenException(apiError('access.organizationRequired'));
-    }
-
-    // First, get the assignment and verify it exists
-    const assignment = await this.prisma.assignment.findFirst({
-      where: {
-        id: assignmentId,
-        course: { organizationId },
-      },
-      select: { id: true, courseId: true },
-    });
-
-    if (!assignment) {
-      throw new NotFoundException(apiError('work.assignmentNotFound'));
-    }
+    const assignment = await this.reviewableAssignment(assignmentId);
 
     // Get students for the course
     const students = await this.prisma.student.findMany({
       where: enrolledIn(assignment.courseId),
+      select: STUDENT_SELECT,
       orderBy: [{ fatherName: 'asc' }, { firstName: 'asc' }],
     });
 
     // Get submissions for this assignment
     const submissions = await this.prisma.assignmentSubmission.findMany({
       where: { assignmentId },
-      include: { file: true },
+      select: { ...SUBMISSION_SELECT, studentId: true },
     });
 
     // Map submissions to students
     const submissionsByStudent = new Map(
-      submissions.map((sub) => [sub.studentId, sub])
+      submissions.map(({ studentId, ...submission }) => [studentId, submission])
     );
 
     // Combine students with their submissions
-    return students.map((student) => ({
-      ...student,
-      assignmentSubmissions: submissionsByStudent.has(student.id)
-        ? [submissionsByStudent.get(student.id)]
-        : [],
-    }));
+    return students.map((student) => {
+      const submission = submissionsByStudent.get(student.id);
+      return { ...student, assignmentSubmissions: submission ? [submission] : [] };
+    });
   }
 
   async deleteSubmission(submissionId: string) {
@@ -357,26 +319,25 @@ export class AssignmentSubmissionsService {
 
     const file = await this.prisma.file.findFirst({
       where: { id: fileId, organizationId },
+      select: {
+        name: true,
+        storageKey: true,
+        ownerId: true,
+        assignmentSubmissions: { select: { assignment: { select: { courseId: true } } } },
+      },
     });
 
     if (!file) {
       throw new NotFoundException(apiError('work.fileNotFound'));
     }
 
-    // Verify access - either the owner, or a teacher/admin
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      include: { role: true },
-    });
-
-    const isOwner = file.ownerId === userId;
-    const isTeacherOrAdmin =
-      user?.role?.name === 'ADMIN' ||
-      user?.role?.name === 'ORG_ADMIN' ||
-      user?.role?.name === 'TEACHER';
-
-    if (!isOwner && !isTeacherOrAdmin) {
-      throw new ForbiddenException(apiError('work.fileDenied'));
+    // The owner, or whoever reviews the course the file was handed in to.
+    if (file.ownerId !== userId) {
+      const [submission] = file.assignmentSubmissions;
+      if (!submission) {
+        throw new ForbiddenException(apiError('work.fileDenied'));
+      }
+      await this.assertReviews(submission.assignment.courseId, 'work.fileDenied');
     }
 
     const safeFileName = file.name.replace(/"/g, '');
@@ -420,6 +381,36 @@ export class AssignmentSubmissionsService {
       data: { reviewedAt: reviewed ? new Date() : null },
       select: { id: true, reviewedAt: true },
     });
+  }
+
+  /** The assignment of the caller's organization (404), if they review its course's work (403). */
+  private async reviewableAssignment(assignmentId: string) {
+    const { organizationId } = this.getUserContext();
+    if (!organizationId) {
+      throw new ForbiddenException(apiError('access.organizationRequired'));
+    }
+
+    const assignment = await this.prisma.assignment.findFirst({
+      where: { id: assignmentId, course: { organizationId } },
+      select: { courseId: true },
+    });
+
+    if (!assignment) {
+      throw new NotFoundException(apiError('work.assignmentNotFound'));
+    }
+
+    await this.assertReviews(assignment.courseId, 'work.submissionsStaffOnly');
+    return assignment;
+  }
+
+  /** A course's work is reviewed by those who may manage it: its teacher and the organization's admins. */
+  private async assertReviews(courseId: string, denied: 'work.submissionsStaffOnly' | 'work.fileDenied') {
+    try {
+      await this.access.assertCanWrite((this.request as AuthenticatedRequest).user, courseId);
+    } catch (error) {
+      if (error instanceof ForbiddenException) throw new ForbiddenException(apiError(denied));
+      throw error;
+    }
   }
 
   private getUserContext() {

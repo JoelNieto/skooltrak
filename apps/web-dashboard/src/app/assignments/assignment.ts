@@ -21,6 +21,7 @@ import Auth from '../auth/auth';
 import Store from '../core/store';
 import { isValidId } from '../core/validators';
 import { loadErrorText } from '../core/load-error-text';
+import { OwnTeacher } from '../core/own-teacher';
 import { I18n } from '../core/i18n/i18n';
 import { ASSIGNMENTS_TEXTS } from './i18n/assignments.texts';
 import { KEY_PATTERN } from './assignment-key';
@@ -37,7 +38,7 @@ type AssignmentDetail = {
   type: string;
   date: string;
   requireSubmission: boolean;
-  course: { id: string; name: string; color?: string | null };
+  course: { id: string; name: string; color?: string | null; teacherId?: string | null };
   teacher?: { firstName?: string; fatherName?: string; userId?: string | null } | null;
   dates?: { id: string; date: string; classGroup: { id: string; name: string } }[];
   channel?: { id: string; closesAt: string | null; archivedAt: string | null } | null;
@@ -150,7 +151,7 @@ type AssignmentDetail = {
               </div>
             </section>
 
-            @if (assignment.requireSubmission && vm.isStaff) {
+            @if (assignment.requireSubmission && vm.reviewsWork) {
               <section uiCard aria-labelledby="submissions-title">
                 <div uiCardBody class="gap-3">
                   <h2 id="submissions-title" class="flex items-center gap-2 text-lg font-semibold text-ink-strong">
@@ -260,6 +261,7 @@ export default class Assignment {
   public auth = inject(Auth);
   private store = inject(Store);
   private toast = inject(Toast);
+  private ownTeacher = inject(OwnTeacher);
   #i18n = inject(I18n);
   protected readonly t = this.#i18n.area(ASSIGNMENTS_TEXTS);
 
@@ -296,6 +298,10 @@ export default class Assignment {
     } catch {
       this.toast.showError(this.t('detail.keyCopyFailed'));
     }
+  }
+
+  private isOwnCourse(teacherId: string | null | undefined): boolean {
+    return !!teacherId && teacherId === this.ownTeacher.id();
   }
 
   private timezone = computed(() => this.store.currentSchool()?.timezone ?? 'America/Panama');
@@ -335,7 +341,8 @@ export default class Assignment {
       dueRows,
       next,
       hasDetails: /<(img|iframe|video)/i.test(assignment.details ?? '') || !!assignment.details?.replace(/<[^>]*>|&nbsp;/g, '').trim(),
-      isStaff: this.auth.isAdmin() || this.auth.isTeacher(),
+      // The submission lists are for the organization's admins and the course's own teacher; unknown means no.
+      reviewsWork: this.auth.isAdmin() || (this.auth.isTeacher() && this.isOwnCourse(assignment.course.teacherId)),
       // COM-003 FR .17: the Q&A channel's audience is students; staff manage it. Parents don't see it.
       channel:
         channel && !this.auth.isParent()

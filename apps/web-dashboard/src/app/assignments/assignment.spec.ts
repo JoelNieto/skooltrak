@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { Toast } from '#/ui';
 import Auth from '../auth/auth';
 import { provideI18n } from '../core/i18n/i18n';
+import { OwnTeacher } from '../core/own-teacher';
 import Store from '../core/store';
 import Assignment from './assignment';
 
@@ -47,6 +48,7 @@ async function setup(role: 'TEACHER' | 'PARENT', routeParam: string = DETAIL.id,
       },
       { provide: Store, useValue: { currentSchool: signal({ timezone: 'America/Panama' }), currentSchoolId: signal(schoolId) } },
       { provide: Toast, useValue: toast },
+      { provide: OwnTeacher, useValue: { id: signal('t1') } },
     ],
   });
   const fixture = TestBed.createComponent(Assignment);

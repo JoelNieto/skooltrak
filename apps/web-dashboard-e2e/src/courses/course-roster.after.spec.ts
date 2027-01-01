@@ -127,7 +127,7 @@ test.describe('Course roster: students imported by CSV @FR-ACA-001.20', () => {
       headers: teacher,
     });
     expect(res.ok()).toBeTruthy();
-    const rows = (await res.json()) as { documentId: string }[];
-    expect(rows.some((r) => r.documentId === DOCUMENT_ID)).toBe(true);
+    const rows = (await res.json()) as { id: string }[];
+    expect(rows.some((r) => r.id === studentId)).toBe(true);
   });
 });

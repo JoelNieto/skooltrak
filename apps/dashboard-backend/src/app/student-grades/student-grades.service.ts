@@ -2,7 +2,7 @@ import type { AuthUserContext } from '@/auth';
 import { apiError } from '@/auth/errors';
 import { courseAverage } from '@/shared';
 import { Prisma } from '@generated/prisma';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { cellChanged, recordRevisions, REASON_REQUIRED, validReason } from '../grades/grade-revisions';
 import { holdColumns } from '../grades/hold-columns';
 import { alertInBackground } from '../grades/homeroom-alerts';
@@ -116,12 +116,19 @@ export class StudentGradesService {
     return row;
   }
 
-  remove(id: string) {
-    return this.prisma.studentGrade.delete({ where: { id } });
+  /** A published score is never deleted, by anyone (BR-ASM-001.8). */
+  remove(id: string, user: AuthUserContext | undefined) {
+    return this.prisma.$transaction(async (tx) => {
+      const found = await tx.studentGrade.findUnique({ where: { id }, select: { gradeId: true } });
+      if (!found) throw new NotFoundException(apiError('family.gradeNotFound'));
+      const { published } = await this.holdColumn(tx, found.gradeId, user);
+      if (published) throw new ConflictException(apiError('work.publishedScoreNotDeletable'));
+      return tx.studentGrade.delete({ where: { id } });
+    });
   }
 
   /**
-   * The column, held for a save, with its period checked again: both may have changed since the
+   * The column, held for a write, with its period checked again: both may have changed since the
    * controller read them.
    */
   private async holdColumn(tx: Prisma.TransactionClient, gradeId: string, user: AuthUserContext | undefined) {

@@ -1,6 +1,6 @@
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { StudentGradesService } from './student-grades.service';
 
 const decimal = (n: number) => ({ toNumber: () => n });
@@ -62,6 +62,7 @@ describe('StudentGradesService writes on published grades', () => {
           return rowGone ? null : { score: score === null ? null : decimal(score), excused: false };
         }),
         createMany: jest.fn(),
+        delete: jest.fn(),
         update: jest.fn().mockResolvedValue({ id: 'SG1', gradeId: 'GR1', studentId: 'S1' }),
       },
       studentGradeRevision: { createMany: jest.fn(async ({ data }) => revisions.push(...data)) },
@@ -107,6 +108,27 @@ describe('StudentGradesService writes on published grades', () => {
     expect(revisions).toEqual([
       { studentGradeId: 'SG1', previousScore: null, score: 4, excused: false, reason: 'Entregó tarde', changedById: 'u-teacher' },
     ]);
+  });
+
+  it.each(['TEACHER', 'ADMIN'])('refuses a %s deleting a published score, and deletes nothing (BR-ASM-001.8)', async (role) => {
+    const { service, tx } = build(2);
+    const deleting = service.remove('SG1', { userId: 'u', organizationId: 'org-1', role } as never);
+    await expect(deleting).rejects.toBeInstanceOf(ConflictException);
+    await expect(deleting).rejects.toThrow('Esta nota está publicada: no se puede eliminar');
+    expect(tx.studentGrade.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes a draft score', async () => {
+    const { service, tx } = build(2, { published: false });
+    await service.remove('SG1', user);
+    expect(tx.studentGrade.delete).toHaveBeenCalledWith({ where: { id: 'SG1' } });
+  });
+
+  it.each(['its column', 'the score'])('answers 404 when deleting and %s is gone', async (what) => {
+    const { service, tx } = build(2, { columnGone: what === 'its column' });
+    if (what === 'the score') tx.studentGrade.findUnique.mockResolvedValueOnce(null);
+    await expect(service.remove('SG1', user)).rejects.toBeInstanceOf(NotFoundException);
+    expect(tx.studentGrade.delete).not.toHaveBeenCalled();
   });
 
   it.each([

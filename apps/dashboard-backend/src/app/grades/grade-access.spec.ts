@@ -465,7 +465,7 @@ describe('ASM-002-S01 — every teacher write path is locked in a period in revi
     expect(gradesService.update).toHaveBeenCalled();
     expect(gradesService.remove).toHaveBeenCalled();
     expect(studentGradesService.update).toHaveBeenCalled();
-    expect(studentGradesService.remove).toHaveBeenCalled();
+    expect(studentGradesService.remove).toHaveBeenCalledWith('SG-rev', ADMIN.user);
   });
 
   it("answers 403, not 409, to another organization's admin and to another teacher @BR-ASM-002.13", async () => {

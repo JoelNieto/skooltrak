@@ -105,6 +105,6 @@ export class StudentGradesController {
     const ref = await this.access.studentGradeRef(id);
     await this.access.assertCanWriteCourse(req.user, ref.grade.courseId);
     await this.access.assertPeriodWritable(req.user, ref.grade.periodId, ref.grade.courseId);
-    return this.studentGradesService.remove(ref.id);
+    return this.studentGradesService.remove(ref.id, req.user);
   }
 }

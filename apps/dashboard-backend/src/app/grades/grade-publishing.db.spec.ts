@@ -306,6 +306,28 @@ describeDb('saves, publishing and closing at once against Postgres @BR-ASM-001.7
     });
   });
 
+  const remove = (id: string) => (): Promise<unknown> => single.remove(id, staff);
+
+  it('refuses to delete a score when its column is published first, and keeps it with its history @BR-ASM-001.8', async () => {
+    const { id } = await column();
+    const row = (await cellOf(id, ids[0]))?.id as string;
+    const [published, refused] = await queued(COLUMN_ROW, id, publish(id), remove(row));
+    expect(published.error).toBeUndefined();
+    expect(refused.error?.message).toBe('Esta nota está publicada: no se puede eliminar. Cámbiala e indica el motivo');
+    await single.update(row, { id: row, score: 4, reason: why }, staff);
+    await expect(remove(row)()).rejects.toThrow('Esta nota está publicada');
+    expect(await history(id, ids[0])).toEqual({ score: 4, revisions: [[3, 4]] });
+  });
+
+  it('deletes a draft score when the delete comes first, and publishing waits for it', async () => {
+    const { id } = await column();
+    const row = (await cellOf(id, ids[0]))?.id as string;
+    const [deleted, published] = await queued(CELL_ROW, row, remove(row), publish(id));
+    expect([deleted.error, published.error]).toEqual([undefined, undefined]);
+    expect(await cellOf(id, ids[0])).toBeNull();
+    expect((await prisma.grade.findUniqueOrThrow({ where: { id } })).published).toBe(true);
+  });
+
   it('gives each of two changes made at once the score the other left', async () => {
     const { id } = await column();
     await publish(id)();

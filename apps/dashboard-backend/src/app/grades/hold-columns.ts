@@ -11,6 +11,7 @@ export interface HeldColumn {
  * Locks the grade columns until the transaction ends and returns them as they are once locked (ASM-001
  * BR .7, .8). A save of scores holds them to `save`: saves don't wait for each other, while a publishing
  * and a save wait for one another. Lock order everywhere: a quiz's row, the columns by id, the scores.
+ * Deleting a category takes its row before its columns.
  */
 export function holdColumns(
   tx: Prisma.TransactionClient,

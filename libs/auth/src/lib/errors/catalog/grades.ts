@@ -10,6 +10,14 @@ export const GRADE_ERRORS = {
   bucketMismatch: { es: 'La ponderación no pertenece a este curso', en: "The grade category isn't part of this course" },
   assignmentMismatch: { es: 'La asignación no pertenece a este curso', en: "The assignment isn't part of this course" },
   assignmentTaken: { es: 'Esta asignación ya tiene una calificación', en: 'This assignment already has a grade' },
+  publishedNotDeletable: {
+    es: 'Esta calificación está publicada: no se puede eliminar. Pide a un administrador que la despublique primero',
+    en: 'This grade is published, so it can’t be deleted. Ask an administrator to unpublish it first',
+  },
+  categoryHasPublished: {
+    es: 'Esta categoría tiene calificaciones publicadas: no se puede eliminar',
+    en: 'This category has published grades, so it can’t be deleted',
+  },
 
   // Periods
   periodNotForSchool: { es: 'El periodo no corresponde al calendario del colegio', en: "The period isn't part of the school's calendar" },

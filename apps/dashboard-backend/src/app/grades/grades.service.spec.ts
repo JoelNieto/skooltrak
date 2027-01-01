@@ -9,6 +9,8 @@ jest.mock('@/shared', () => ({
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
 import { sendGradePublishedEmail } from '@/auth';
+import { apiError } from '@/auth/errors';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { GradesService } from './grades.service';
 
 describe('GradesService', () => {
@@ -227,5 +229,55 @@ describe('GradesService', () => {
         },
       });
     });
+  });
+});
+
+describe('GradesService.remove (BR-ASM-001.9)', () => {
+  const teacher = { userId: 'u-teacher', role: 'TEACHER', organizationId: 'org-1' };
+  const admin = { userId: 'u-admin', role: 'ORG_ADMIN', organizationId: 'org-1' };
+
+  /** The column as the transaction holds it (none: gone meanwhile), and whether its period has closed since. */
+  function build({ column, closed = false }: { column?: { published: boolean }; closed?: boolean }) {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue(column ? [{ id: 'GR1', courseId: 'C1', periodId: 'P1', ...column }] : []),
+      course: { findUniqueOrThrow: jest.fn().mockResolvedValue({ schoolId: 'SCH1' }) },
+      period: { findUnique: jest.fn().mockResolvedValue({ id: 'P1', name: 'T1', endDate: new Date('2099-12-31') }) },
+      school: { findUnique: jest.fn().mockResolvedValue({ timezone: 'America/Panama', gradeGraceDays: 5 }) },
+      schoolPeriodClosure: { findUnique: jest.fn().mockResolvedValue(closed ? { id: 'closure' } : null) },
+      grade: { delete: jest.fn().mockResolvedValue({ id: 'GR1' }) },
+    };
+    const prisma = { $transaction: jest.fn((run: (client: typeof tx) => unknown) => run(tx)) };
+    return { service: new GradesService(prisma as never), tx };
+  }
+
+  it.each([
+    ['the teacher', teacher],
+    ['an admin', admin],
+  ])('refuses %s a published column and deletes nothing', async (_who, user) => {
+    const { service, tx } = build({ column: { published: true } });
+    await expect(service.remove('GR1', user as never)).rejects.toEqual(
+      new ConflictException(apiError('grades.publishedNotDeletable')),
+    );
+    expect(tx.grade.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes a draft column', async () => {
+    const { service, tx } = build({ column: { published: false } });
+    await expect(service.remove('GR1', teacher as never)).resolves.toEqual({ id: 'GR1' });
+    expect(tx.grade.delete).toHaveBeenCalledWith({ where: { id: 'GR1' } });
+  });
+
+  it('answers 404 for a column gone meanwhile', async () => {
+    const { service, tx } = build({});
+    await expect(service.remove('GR1', teacher as never)).rejects.toBeInstanceOf(NotFoundException);
+    expect(tx.grade.delete).not.toHaveBeenCalled();
+  });
+
+  it('checks the period again: closed meanwhile, nothing is deleted (BR-ASM-002.3)', async () => {
+    const { service, tx } = build({ column: { published: false }, closed: true });
+    await expect(service.remove('GR1', admin as never)).rejects.toMatchObject({
+      response: apiError('grades.periodClosed', { period: 'T1' }),
+    });
+    expect(tx.grade.delete).not.toHaveBeenCalled();
   });
 });

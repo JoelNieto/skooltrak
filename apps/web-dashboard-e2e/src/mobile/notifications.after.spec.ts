@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { E2E_API_PORT, E2E_MOBILE_PORT } from '../../scripts/e2e-env';
 import { data, E2E_PASSWORD, personas } from '../support/fixtures';
+import { removeColumns } from '../support/grades';
 import { navigateInApp, signIn } from './mobile-helpers';
 
 /**
@@ -167,7 +168,7 @@ test.beforeAll(async ({ request }) => {
 });
 
 test.afterAll(async ({ request }) => {
-  if (gradeId) await request.delete(`${API}/v1/grades/${gradeId}`, { headers: teacher });
+  await removeColumns(request, [gradeId], { api: API });
   if (sessionId) await request.delete(`${API}/v1/attendance/sessions/${sessionId}`, { headers: teacher });
 });
 

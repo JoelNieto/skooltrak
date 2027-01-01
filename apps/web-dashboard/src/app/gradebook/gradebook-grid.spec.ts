@@ -5,8 +5,11 @@ import { provideRouter } from '@angular/router';
 import { Modal } from '#/ui';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
-import { PUBLISHED_WHILE_TYPING } from './gradebook-draft';
+import { provideI18n } from '../core/i18n/i18n';
+import { gradebookEs } from './i18n/gradebook.es';
 import GradebookGrid, { Gradebook } from './gradebook-grid';
+
+const PUBLISHED_WHILE_TYPING = gradebookEs.publishedWhileTyping;
 
 /** BR-ASM-001.8: a column published while the teacher typed, from a screen that still has it as a draft. */
 const T = '2026-11-20T10:00:00.000Z';
@@ -70,7 +73,7 @@ describe('GradebookGrid, a save refused by the server', () => {
     localStorage.clear();
     open.mockClear();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: Modal, useValue: { open } }],
+      providers: [provideI18n(), provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: Modal, useValue: { open } }],
     });
     fixture = TestBed.createComponent(GradebookGrid);
     fixture.componentRef.setInput('courseId', 'C1');

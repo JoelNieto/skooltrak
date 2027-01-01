@@ -1,10 +1,9 @@
+import { apiError, errorText, translatedFields } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { cellChanged, REASON_REQUIRED, recordRevisions, validReason } from '../grades/grade-revisions';
+import { cellChanged, recordRevisions, validReason } from '../grades/grade-revisions';
 import { SaveCellInput } from './dto/save-cells.input';
 import { GradebookSavedCell, GradebookSavedCells } from './entities/gradebook.entity';
-
-export const CELLS_CONFLICT = 'Otra persona cambió estas notas; revisa antes de guardar';
 
 type Decimalish = { toNumber(): number } | number;
 const num = (v: Decimalish) => (typeof v === 'number' ? v : v.toNumber());
@@ -48,7 +47,7 @@ export async function writeCells(
   });
   if (conflicts.length) {
     throw new ConflictException({
-      message: CELLS_CONFLICT,
+      ...apiError('grades.cellsConflict'),
       cells: conflicts.map((cell) => savedCell(cell, byKey.get(cellKey(cell)))),
     });
   }
@@ -60,8 +59,11 @@ export async function writeCells(
   const unexplained = corrections.filter((c) => !c.reason);
   if (unexplained.length) {
     throw new BadRequestException({
-      message: REASON_REQUIRED,
-      cells: unexplained.map(({ cell }) => ({ gradeId: cell.gradeId, studentId: cell.studentId, reason: REASON_REQUIRED })),
+      ...apiError('grades.reasonRequired'),
+      ...translatedFields((language) => {
+        const why = errorText('grades.reasonRequired', undefined, language);
+        return { cells: unexplained.map(({ cell }) => ({ gradeId: cell.gradeId, studentId: cell.studentId, reason: why })) };
+      }),
     });
   }
 

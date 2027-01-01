@@ -1,3 +1,4 @@
+import { ATTENDANCE_STATUS_WORDS } from '@/shared';
 import type { studentEs } from './student.es';
 
 export const studentEn: typeof studentEs = {
@@ -104,10 +105,6 @@ export const studentEn: typeof studentEs = {
     course: 'Course',
     note: 'Note',
     empty: 'No attendance records',
-    PRESENT: 'Present',
-    ABSENT: 'Absent',
-    LATE: 'Late arrival',
-    SICK_LEAVE: 'Medical leave',
-    EXCUSED: 'Excused',
+    ...ATTENDANCE_STATUS_WORDS.en,
   },
 };

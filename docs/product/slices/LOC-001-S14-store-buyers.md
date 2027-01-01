@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .9 (the store's buyer screens and the API behind them) · BR-LOC-001.7, .8, .10, .11 |
-| **Status** | In review |
+| **Status** | Done |
 | **Estimate** | 6 days, built in two parts: API and browsing; checkout and orders |
 
 ## User-visible outcome

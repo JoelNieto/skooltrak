@@ -4,13 +4,16 @@ import { STATUS_CODES } from 'node:http';
 import type { AuthenticatedRequest } from '../auth.guard';
 import type { Language } from '../language/language';
 import { PrismaService } from '../prisma.service';
-import { API_ERROR, ApiErrorBody, errorText } from './api-error';
+import { API_ERROR, API_FIELDS, ApiErrorBody, errorText } from './api-error';
 import { requestLanguage } from './request-language';
 import { validationTexts } from './validation-text';
 import type { ValidationErrorBody } from './validation-text';
 
 /** The body of an error that carries a key, from `apiError` or from the validation pipe. */
-type KeyedBody = Record<string, unknown> & { [API_ERROR]?: ApiErrorBody[typeof API_ERROR] | ValidationErrorBody[typeof API_ERROR] };
+type KeyedBody = Record<string, unknown> & {
+  [API_ERROR]?: ApiErrorBody[typeof API_ERROR] | ValidationErrorBody[typeof API_ERROR];
+  [API_FIELDS]?: (language: Language) => object;
+};
 
 /**
  * Writes error messages in the caller's language (BR-LOC-001.11). Status codes and every other field
@@ -58,10 +61,11 @@ export class ApiExceptionFilter extends BaseExceptionFilter {
     const keyed = body[API_ERROR] as NonNullable<KeyedBody[typeof API_ERROR]>;
     const message = 'items' in keyed ? validationTexts(keyed.items, language) : errorText(keyed.key, keyed.params, language);
     const status = exception.getStatus();
+    const fields = body[API_FIELDS]?.(language);
     // A body that sets its own `statusCode` is sent as it is. Otherwise it gets what Nest adds to a
     // plain message: `statusCode`, and `error` for its built-in exceptions.
-    if ('statusCode' in body) return new HttpException({ ...body, message }, status);
-    const extra: Record<string, unknown> = { ...body };
+    if ('statusCode' in body) return new HttpException({ ...body, ...fields, message }, status);
+    const extra: Record<string, unknown> = { ...body, ...fields };
     delete extra['message'];
     const error = exception.constructor === HttpException ? {} : { error: STATUS_CODES[status] };
     return new HttpException({ message, ...error, statusCode: status, ...extra }, status);

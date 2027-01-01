@@ -1,3 +1,5 @@
+import { ATTENDANCE_STATUS_WORDS } from '@/shared';
+
 /** LOC-001-S10: the student’s home and attendance. `student.en.ts` must have exactly these keys. */
 export const studentEs = {
   retry: 'Reintentar',
@@ -103,10 +105,6 @@ export const studentEs = {
     course: 'Curso',
     note: 'Observación',
     empty: 'No hay registros de asistencia',
-    PRESENT: 'Presente',
-    ABSENT: 'Ausente',
-    LATE: 'Tardanza',
-    SICK_LEAVE: 'Permiso médico',
-    EXCUSED: 'Excusado',
+    ...ATTENDANCE_STATUS_WORDS.es,
   },
 };

@@ -24,3 +24,4 @@ export * from './lib/store';
 export * from './lib/store-buying';
 export * from './lib/rich-text';
 export * from './lib/quizzes';
+export * from './lib/attendance-status';

@@ -1,6 +1,8 @@
 import { Button, ModalFooter, UiField, UiInput } from '#/ui';
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { I18n } from '../core/i18n/i18n';
 import { isValidReason } from './gradebook-draft';
+import { GRADEBOOK_TEXTS } from './i18n/gradebook.texts';
 
 /**
  * Asks once for the reason covering every changed published score of a save (BR-ASM-001.8).
@@ -12,20 +14,21 @@ import { isValidReason } from './gradebook-draft';
   template: `
     <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); confirm()">
       <p class="text-sm text-ink">
-        {{ data().count === 1 ? 'Cambias 1 nota publicada.' : 'Cambias ' + data().count + ' notas publicadas.' }}
-        Los estudiantes y sus familias verán el cambio al guardar, y quedará en el historial de cada celda.
+        {{ data().count === 1 ? t('reasonDialog.one') : t('reasonDialog.many', { count: data().count }) }}
+        {{ t('reasonDialog.visible') }}
       </p>
-      <ui-field label="Motivo del cambio" hint="Entre 3 y 300 caracteres." [error]="touched() && !valid() ? 'Indica el motivo del cambio' : null">
+      <ui-field [label]="t('reasonDialog.label')" [hint]="t('reasonDialog.hint')" [error]="touched() && !valid() ? t('reasonDialog.required') : null">
         <textarea uiInput rows="3" maxlength="300" [value]="reason()" (input)="reason.set($any($event.target).value)" (blur)="touched.set(true)"></textarea>
       </ui-field>
       <div uiModalFooter class="flex justify-end gap-2">
-        <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">Cancelar</button>
-        <button uiButton variant="primary" type="submit" [disabled]="!valid()">Guardar cambios</button>
+        <button uiButton variant="ghost" type="button" (click)="closeModal.emit(false)">{{ t('cancel') }}</button>
+        <button uiButton variant="primary" type="submit" [disabled]="!valid()">{{ t('reasonDialog.confirm') }}</button>
       </div>
     </form>
   `,
 })
 export default class ReasonDialog {
+  protected readonly t = inject(I18n).area(GRADEBOOK_TEXTS);
   public readonly data = input.required<{ count: number }>();
   public readonly closeModal = output<string | false>();
   protected readonly reason = signal('');

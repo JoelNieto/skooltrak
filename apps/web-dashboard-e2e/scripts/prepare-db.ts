@@ -621,6 +621,7 @@ async function seedFixtures(databaseUrl: string) {
     await seedEnglishMessages(prisma, passwordHash, roleId);
     await seedEnglishFinances(prisma, passwordHash, roleId);
     await seedEnglishStore(prisma, passwordHash, roleId);
+    await seedEnglishGradebook(prisma, passwordHash, roleId);
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
@@ -1945,6 +1946,216 @@ async function seedEnglishStore(
       });
     }
   }
+}
+
+/** LOC-001-S15: a gradebook graded in English (see `data.englishGradebook`). */
+async function seedEnglishGradebook(
+  prisma: PrismaClient,
+  passwordHash: string,
+  roleId: (name: string) => Promise<string>,
+) {
+  const fx = data.englishGradebook;
+  const organization = await prisma.organization.create({
+    data: {
+      name: fx.organization,
+      description: 'Datos de prueba e2e (LOC-001)',
+      onboardingCompleted: true,
+      defaultLanguage: 'en',
+    },
+  });
+  const organizationId = organization.id;
+  const school = await prisma.school.create({
+    data: {
+      organizationId,
+      name: fx.school,
+      shortName: 'CLV',
+      logo: '',
+      address: 'Calle 10',
+      city: 'Ciudad',
+      state: 'Estado',
+      zip: '0000',
+      country: 'PA',
+      email: 'colegio-libro@skooltrak.test',
+      phone: '000-0000',
+      website: 'https://skooltrak.test',
+      currentYear: new Date().getFullYear(),
+    },
+  });
+  const schoolId = school.id;
+  const account = async (person: { email: string; firstName: string; lastName: string; role: string }) => {
+    const { role, ...names } = person;
+    const user = await prisma.user.create({
+      data: {
+        ...names,
+        name: `${person.firstName} ${person.lastName}`,
+        password: passwordHash,
+        emailVerified: true,
+        roleId: await roleId(role),
+        organizationId,
+        onboardingStep: 'completed',
+      },
+    });
+    await prisma.account.create({
+      data: { id: randomUUID(), accountId: user.id, providerId: 'credential', userId: user.id, password: passwordHash },
+    });
+    await prisma.member.create({
+      data: { id: randomUUID(), organizationId, userId: user.id, role: role === 'ORG_ADMIN' ? 'owner' : 'member' },
+    });
+    return user.id;
+  };
+  await account(fx.admin);
+  const teacherUserId = await account(fx.teacher);
+  const teacher = await prisma.teacher.create({
+    data: {
+      userId: teacherUserId,
+      organizationId,
+      firstName: fx.teacher.firstName,
+      middleName: '',
+      fatherName: fx.teacher.lastName,
+      motherName: '',
+      gender: 'FEMALE',
+      private: { create: { documentId: 'E2E-BOOK-EN', birthDate: new Date('1985-01-01') } },
+    },
+  });
+  const metric = await prisma.gradeMetric.create({ data: { ...data.metric, name: 'Escala Verde' } });
+  const degree = await prisma.degree.create({ data: { name: 'Verde', shortName: 'VE', schoolId } });
+  const studyPlan = await prisma.studyPlan.create({
+    data: {
+      name: 'Verde',
+      shortName: 'VE',
+      level: 7,
+      description: 'Verde',
+      degreeId: degree.id,
+      schoolId,
+      gradeMetricId: metric.id,
+    },
+  });
+  const group = await prisma.classGroup.create({
+    data: { name: fx.group, organizationId, schoolId, studyPlanId: studyPlan.id, active: true },
+  });
+  const subject = await prisma.subject.create({ data: { organizationId, ...fx.course, area: 'Ciencias' } });
+  const course = await prisma.course.create({
+    data: {
+      ...fx.course,
+      shortName: fx.course.code,
+      organizationId,
+      schoolId,
+      subjectId: subject.id,
+      studyPlanId: studyPlan.id,
+      teacherId: teacher.id,
+    },
+  });
+  const household = await prisma.household.create({
+    data: { organizationId, name: 'Familia Verde', address: 'Calle 10', phone: '000-0000' },
+  });
+  const students: { id: string }[] = [];
+  for (const [i, { firstName, lastName, documentId }] of fx.students.entries()) {
+    students.push(
+      await prisma.student.create({
+        data: {
+          firstName,
+          middleName: '',
+          fatherName: lastName,
+          motherName: '',
+          documentId,
+          studentCode: `ALU-2026-000${i + 1}`,
+          organizationId,
+          schoolId,
+          householdId: household.id,
+          classGroupId: group.id,
+          birthDate: new Date('2013-04-01'),
+          gender: 'FEMALE',
+          phone: '000-0000',
+          courseEnrollments: { create: { courseId: course.id, source: 'PLAN' } },
+        },
+      }),
+    );
+  }
+
+  const day = 86_400_000;
+  const now = Date.now();
+  const period = (name: string, shortName: string, from: number, to: number) =>
+    prisma.period.create({
+      data: {
+        name,
+        shortName,
+        schoolId,
+        year: school.currentYear,
+        startDate: new Date(now + from * day),
+        endDate: new Date(now + to * day),
+      },
+    });
+  const closed = await period(fx.periods.closed, 'TV1', -120, -40);
+  const open = await period(fx.periods.open, 'TV2', -30, 30);
+  await prisma.schoolPeriodClosure.create({ data: { schoolId, periodId: closed.id } });
+
+  const tests = await prisma.gradeBucket.create({ data: { name: fx.categories.tests, weight: 60, courseId: course.id } });
+  const homework = await prisma.gradeBucket.create({
+    data: { name: fx.categories.homework, weight: 40, courseId: course.id },
+  });
+  const column = async (title: string, bucketId: string, periodId: string, published: boolean, scores: (number | 'EX')[]) => {
+    const grade = await prisma.grade.create({
+      data: { title, courseId: course.id, bucketId, periodId, published, date: new Date(now - day) },
+    });
+    await prisma.studentGrade.createMany({
+      data: scores.map((score, i) => ({
+        gradeId: grade.id,
+        studentId: students[i].id,
+        score: score === 'EX' ? null : score,
+        excused: score === 'EX',
+        comments: i === 0 ? fx.comment : null,
+      })),
+    });
+  };
+  await column(fx.columns.published, tests.id, open.id, true, fx.students.map((s) => s.scores[0]));
+  await column(fx.columns.draft, homework.id, open.id, false, fx.students.map((s) => s.scores[1]));
+  await column(fx.columns.old, tests.id, closed.id, true, [4, 3, 2, 5]);
+
+  // LOC-001-S15, the teacher's home and attendance.
+  const weekdays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const;
+  await prisma.classGroupWeeklySchedule.createMany({
+    data: weekdays.flatMap((weekday) =>
+      [data.schedule.early, data.schedule.late].map((times) => ({
+        weekday,
+        classGroupId: group.id,
+        courseId: course.id,
+        location: fx.room,
+        ...times,
+      })),
+    ),
+  });
+  await prisma.assignment.create({
+    data: {
+      key: fx.assignment.key,
+      keyNumber: 1,
+      title: fx.assignment.title,
+      details: 'Anoten lo que observen.',
+      type: 'HOMEWORK',
+      date: new Date(now),
+      requireSubmission: true,
+      schoolId,
+      courseId: course.id,
+      teacherId: teacher.id,
+      dates: { create: { classGroupId: group.id, date: new Date(now) } },
+    },
+  });
+  await prisma.assignmentKeySequence.create({ data: { schoolId, prefix: 'BOTV', last: 1 } });
+  const parentUserId = await account(fx.guardian);
+  await prisma.directConversation.create({
+    data: {
+      organizationId,
+      staffUserId: teacherUserId,
+      parentUserId,
+      studentId: students[0].id,
+      lastMessageAt: new Date(now - 3_600_000),
+      messages: {
+        create: [
+          { senderId: teacherUserId, body: 'Buenos días.', createdAt: new Date(now - 2 * day) },
+          { senderId: parentUserId, body: fx.familyMessage, createdAt: new Date(now - 3_600_000) },
+        ],
+      },
+    },
+  });
 }
 
 async function main() {

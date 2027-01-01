@@ -424,6 +424,9 @@ export const es = {
     orders: 'Mis pedidos',
     order: 'Pedido',
   },
+  gradebookTitles: {
+    grade: 'Calificación',
+  },
   financeTitles: {
     pay: 'Pagar',
     receipt: 'Recibo',

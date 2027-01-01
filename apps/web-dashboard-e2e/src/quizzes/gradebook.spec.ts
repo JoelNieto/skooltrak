@@ -29,6 +29,7 @@ const TEXTS = {
     view: 'Ver en el libro de calificaciones',
     notTaken: '1 estudiante no lo presentó: no se envía nada para esa persona.',
     draft: 'Borrador',
+    viewQuiz: (title: string) => `Ver el quiz ${title}`,
     oneChange: '1 cambiaría',
     sendAgain: 'Enviar de nuevo',
     change: 'Ahora: 3.8. Pasa a: 4.6',
@@ -54,6 +55,7 @@ const TEXTS = {
     view: 'View in the gradebook',
     notTaken: '1 student didn’t take it: nothing is sent for them.',
     draft: 'Draft',
+    viewQuiz: (title: string) => `See the quiz ${title}`,
     oneChange: '1 would change',
     sendAgain: 'Send again',
     change: 'Now: 3.8. Changes to: 4.6',
@@ -164,8 +166,8 @@ for (const language of ['es', 'en'] as const) {
         await card.getByRole('link', { name: t.view }).click();
         await expect(page).toHaveURL(/\/teacher\/gradebook\?course=.+&period=.+/);
         const header = page.getByRole('columnheader', { name: new RegExp(title) });
-        await expect(header).toContainText('Borrador');
-        await expect(header.getByRole('link', { name: `Ver el quiz ${title}` })).toBeVisible();
+        await expect(header).toContainText(t.draft);
+        await expect(header.getByRole('link', { name: t.viewQuiz(title) })).toBeVisible();
         await expectCells(page, title, ['3.8', '3', '']);
         if (phone) await fits(page);
 

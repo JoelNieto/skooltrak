@@ -2,19 +2,10 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 
 jest.mock('../prisma.service', () => ({ PrismaService: class {} }));
 
+import { apiError, errorText } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
-import { periodClosedMessage, periodLockedMessage } from '../periods/period-state';
-import { GradeAccessService, NOT_ENROLLED, WRITE_DENIED } from '../grades/grade-access.service';
-import { COMMENT_TOO_LONG, REASON_REQUIRED } from '../grades/grade-revisions';
-import {
-  CELL_REPEATED,
-  EXCUSED_WITH_SCORE,
-  CELLS_CONFLICT,
-  CELLS_INVALID,
-  COLUMN_INVALID,
-  GradebookService,
-  METRIC_MISSING,
-} from './gradebook.service';
+import { GradeAccessService } from '../grades/grade-access.service';
+import { GradebookService } from './gradebook.service';
 
 /**
  * ASM-001-S03 — saving gradebook cells (FR-ASM-001.6, BR .2, .7, .10). Runs the real service and
@@ -295,14 +286,14 @@ describe('GradebookService.saveCells (ASM-001-S03)', () => {
       }),
     );
     expect(error).toBeInstanceOf(BadRequestException);
-    expect(error.getResponse()).toEqual({
-      message: CELLS_INVALID,
+    expect(error.getResponse()).toMatchObject(apiError('grades.cellsInvalid'));
+    expect(error.getResponse()).toMatchObject({
       cells: [
         { gradeId: 'G-draft', studentId: 'S-beto', reason: 'Entre 1 y 5' },
-        { gradeId: 'G-draft', studentId: 'S-out', reason: NOT_ENROLLED },
-        { gradeId: 'G-t2', studentId: 'S-ana', reason: COLUMN_INVALID },
-        { gradeId: 'G-other', studentId: 'S-ana', reason: COLUMN_INVALID },
-        { gradeId: 'G-draft', studentId: 'S-ana', reason: CELL_REPEATED },
+        { gradeId: 'G-draft', studentId: 'S-out', reason: errorText('grades.notEnrolled') },
+        { gradeId: 'G-t2', studentId: 'S-ana', reason: errorText('grades.columnInvalid') },
+        { gradeId: 'G-other', studentId: 'S-ana', reason: errorText('grades.columnInvalid') },
+        { gradeId: 'G-draft', studentId: 'S-ana', reason: errorText('grades.cellRepeated') },
       ],
     });
     expect(rows()[0].score?.toNumber()).toBe(3);
@@ -316,7 +307,7 @@ describe('GradebookService.saveCells (ASM-001-S03)', () => {
         cells: [{ ...cell('G-draft', 'S-ana', 3, T0.toISOString()), comment: 'x'.repeat(501) }],
       }),
     );
-    expect(error.getResponse()).toMatchObject({ cells: [{ reason: COMMENT_TOO_LONG }] });
+    expect(error.getResponse()).toMatchObject({ cells: [{ reason: errorText('grades.commentTooLong') }] });
   });
 
   it('refuses one decimal too many', async () => {
@@ -332,7 +323,7 @@ describe('GradebookService.saveCells (ASM-001-S03)', () => {
     const error = await refusal(
       service.saveCells(teacher, 'C2', { periodId: 'T1', cells: [cell('G-other', 'S-ana', 3, null)] }),
     );
-    expect(error.getResponse()).toEqual({ message: METRIC_MISSING, cells: [] });
+    expect(error.getResponse()).toEqual({ ...apiError('grades.metricMissing'), cells: [] });
   });
 
   it('refuses the whole save when a row changed since it was loaded @BR-ASM-001.7', async () => {
@@ -346,7 +337,7 @@ describe('GradebookService.saveCells (ASM-001-S03)', () => {
     );
     expect(error).toBeInstanceOf(ConflictException);
     expect(error.getResponse()).toEqual({
-      message: CELLS_CONFLICT,
+      ...apiError('grades.cellsConflict'),
       cells: [
         { gradeId: 'G-draft', studentId: 'S-ana', studentGradeId: 'sg-ana', score: 3, excused: false, comment: null, updatedAt: T0.toISOString() },
       ],
@@ -365,8 +356,8 @@ describe('GradebookService.saveCells (ASM-001-S03)', () => {
   it("refuses another teacher's course and another organization's @BR-ASM-001.1", async () => {
     const { service } = setup();
     const input = { periodId: 'T1', cells: [cell('G-draft', 'S-beto', 2, null)] };
-    await expect(service.saveCells(teacher2, 'C1', input)).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
-    await expect(service.saveCells(otherAdmin, 'C1', input)).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
+    await expect(service.saveCells(teacher2, 'C1', input)).rejects.toMatchObject({ status: 403, response: apiError('grades.writeDenied') });
+    await expect(service.saveCells(otherAdmin, 'C1', input)).rejects.toMatchObject({ status: 403, response: apiError('grades.writeDenied') });
   });
 });
 
@@ -377,9 +368,9 @@ describe('GradebookService.saveCells, published columns (ASM-001-S04)', () => {
     const { service, rows, revisions } = setup();
     for (const reason of [undefined, '  ', 'ab', 'x'.repeat(301)]) {
       const error = await refusal(service.saveCells(teacher, 'C1', { periodId: 'T1', reason, cells: [pub(3)] }));
-      expect(error.getResponse()).toEqual({
-        message: REASON_REQUIRED,
-        cells: [{ gradeId: 'G-pub', studentId: 'S-ana', reason: REASON_REQUIRED }],
+      expect(error.getResponse()).toMatchObject({
+        ...apiError('grades.reasonRequired'),
+        cells: [{ gradeId: 'G-pub', studentId: 'S-ana', reason: errorText('grades.reasonRequired') }],
       });
     }
     expect(rows()[1].score?.toNumber()).toBe(4);
@@ -424,7 +415,7 @@ describe('GradebookService.saveCells, what changes while it saves (BR-ASM-001.7)
     const { service, rows, revisions, meanwhile } = setup();
     meanwhile.publish = ['G-draft'];
     const error = await refusal(service.saveCells(teacher, 'C1', draft));
-    expect(error.getResponse()).toMatchObject({ message: REASON_REQUIRED });
+    expect(error.getResponse()).toMatchObject({ message: errorText('grades.reasonRequired') });
     expect(rows()[0].score?.toNumber()).toBe(3);
 
     await service.saveCells(teacher, 'C1', { ...draft, reason: 'Error de transcripción' });
@@ -438,9 +429,10 @@ describe('GradebookService.saveCells, what changes while it saves (BR-ASM-001.7)
     const { service, rows, meanwhile } = setup();
     Object.assign(meanwhile, change);
     const error = await refusal(service.saveCells(teacher, 'C1', draft));
-    expect(error.getResponse()).toEqual({
-      message: CELLS_INVALID,
-      cells: [{ gradeId: 'G-draft', studentId: 'S-ana', reason: COLUMN_INVALID }],
+    // As sent: the body's symbol keys, which translate it, don't reach the response.
+    expect(JSON.parse(JSON.stringify(error.getResponse()))).toEqual({
+      message: errorText('grades.cellsInvalid'),
+      cells: [{ gradeId: 'G-draft', studentId: 'S-ana', reason: errorText('grades.columnInvalid') }],
     });
     expect(rows()[0].score?.toNumber()).toBe(3);
   });
@@ -452,7 +444,7 @@ describe('GradebookService.saveCells, what changes while it saves (BR-ASM-001.7)
       closedPeriods.add('T1');
       return hold(...args);
     });
-    await expect(service.saveCells(teacher, 'C1', draft)).rejects.toThrow(periodClosedMessage('Trimestre 3'));
+    await expect(service.saveCells(teacher, 'C1', draft)).rejects.toThrow(errorText('grades.periodClosed', { period: 'Trimestre 3' }));
     expect(rows()[0].score?.toNumber()).toBe(3);
   });
 
@@ -477,7 +469,7 @@ describe('GradebookService.publish (ASM-001-S04)', () => {
   it("refuses another course's column and another teacher's course", async () => {
     const { service, notified } = setup();
     await expect(service.publish(teacher, 'C1', ['G-other'])).rejects.toBeInstanceOf(BadRequestException);
-    await expect(service.publish(teacher2, 'C1', ['G-draft'])).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
+    await expect(service.publish(teacher2, 'C1', ['G-draft'])).rejects.toMatchObject({ status: 403, response: apiError('grades.writeDenied') });
     expect(notified).toEqual([]);
   });
 });
@@ -502,7 +494,7 @@ describe('GradebookService.history (ASM-001-S04)', () => {
 
   it("refuses another teacher's course @BR-ASM-001.1", async () => {
     const { service } = setup();
-    await expect(service.history(teacher2, 'sg-ana-pub')).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
+    await expect(service.history(teacher2, 'sg-ana-pub')).rejects.toMatchObject({ status: 403, response: apiError('grades.writeDenied') });
   });
 });
 
@@ -526,14 +518,14 @@ describe('GradebookService.saveCells, excused cells (ASM-001-S05)', () => {
     const error = await refusal(
       service.saveCells(teacher, 'C1', { periodId: 'T1', cells: [{ ...cell('G-draft', 'S-beto', 4, null), excused: true }] }),
     );
-    expect(error.getResponse()).toMatchObject({ cells: [{ reason: EXCUSED_WITH_SCORE }] });
+    expect(error.getResponse()).toMatchObject({ cells: [{ reason: errorText('grades.excusedWithScore') }] });
   });
 
   it('needs a reason to excuse a published cell, and records it @BR-ASM-001.8', async () => {
     const { service, revisions } = setup();
     const excuse = { ...cell('G-pub', 'S-ana', null, T0.toISOString()), excused: true };
     const error = await refusal(service.saveCells(teacher, 'C1', { periodId: 'T1', cells: [excuse] }));
-    expect(error.getResponse()).toMatchObject({ message: REASON_REQUIRED });
+    expect(error.getResponse()).toMatchObject(apiError('grades.reasonRequired'));
 
     await service.saveCells(teacher, 'C1', { periodId: 'T1', reason: 'Certificado médico', cells: [excuse] });
     expect(revisions()).toEqual([
@@ -555,7 +547,7 @@ describe('GradebookService.assignments (ASM-001-S06)', () => {
 
   it("refuses another teacher's course @BR-ASM-001.1", async () => {
     const { service } = setup();
-    await expect(service.assignments(teacher2, 'C1')).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
+    await expect(service.assignments(teacher2, 'C1')).rejects.toMatchObject({ status: 403, response: apiError('grades.writeDenied') });
   });
 });
 
@@ -563,7 +555,8 @@ describe('GradebookService.assignments (ASM-001-S06)', () => {
 /** ASM-002-S01 — a period past its deadline accepts changes from the administration only (BR-ASM-002.2). */
 describe('GradebookService, period lock (ASM-002-S01)', () => {
   const admin = { userId: 'u-admin', organizationId: 'org-1', role: 'ORG_ADMIN' } as never;
-  const locked = () => expect.objectContaining({ message: periodLockedMessage('Trimestre 2') });
+  const locked = () =>
+    expect.objectContaining({ status: 409, response: apiError('grades.periodLocked', { period: 'Trimestre 2' }) });
 
   it('answers 409 to the teacher saving cells of a period in review, and saves nothing @FR-ASM-002.2 @BR-ASM-002.2', async () => {
     const { service, rows, prisma } = setup();
@@ -603,8 +596,8 @@ describe('GradebookService, period lock (ASM-002-S01)', () => {
     const { service } = setup();
     await expect(
       service.saveCells(otherAdmin, 'C1', { periodId: 'T-rev', cells: [cell('G-rev', 'S-ana', 4, null)] }),
-    ).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
-    await expect(service.publish(otherAdmin, 'C1', ['G-rev'])).rejects.toThrow(new ForbiddenException(WRITE_DENIED));
+    ).rejects.toMatchObject({ status: 403, response: apiError('grades.writeDenied') });
+    await expect(service.publish(otherAdmin, 'C1', ['G-rev'])).rejects.toMatchObject({ status: 403, response: apiError('grades.writeDenied') });
   });
 
   it('answers 409 to the teacher publishing a column of a period in review @BR-ASM-002.2', async () => {
@@ -619,7 +612,8 @@ describe('GradebookService, period lock (ASM-002-S01)', () => {
 /** ASM-002-S02 — a closed period refuses everyone, admins included (BR-ASM-002.3). */
 describe('GradebookService, closed period (ASM-002-S02)', () => {
   const admin = { userId: 'u-admin', organizationId: 'org-1', role: 'ORG_ADMIN' } as never;
-  const closed = () => expect.objectContaining({ message: periodClosedMessage('Trimestre 2') });
+  const closed = () =>
+    expect.objectContaining({ status: 409, response: apiError('grades.periodClosed', { period: 'Trimestre 2' }) });
 
   beforeEach(() => closedPeriods.add('T-rev'));
 

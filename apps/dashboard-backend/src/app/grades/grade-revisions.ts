@@ -1,3 +1,4 @@
+import { errorText } from '@/auth/errors';
 import { Prisma } from '@generated/prisma';
 
 /**
@@ -6,8 +7,7 @@ import { Prisma } from '@generated/prisma';
  * Draft columns write no revision; revisions are never edited or deleted.
  */
 
-export const REASON_REQUIRED = 'Indica el motivo del cambio';
-export const COMMENT_TOO_LONG = 'El comentario admite 500 caracteres como máximo';
+export const REASON_REQUIRED = errorText('grades.reasonRequired');
 export const REASON_MIN = 3;
 export const REASON_MAX = 300;
 /** BR-ASM-001.14 */

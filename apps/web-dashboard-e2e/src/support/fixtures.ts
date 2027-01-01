@@ -467,4 +467,34 @@ export const data = {
     codes: ['AZUL7K2P', 'AZUL9M4Q'],
     note: 'Sin apuro, gracias',
   },
+  /**
+   * LOC-001-S15: only `grades/gradebook-english.after.spec.ts` uses these, in an organization of their own whose
+   * default language is English. Names, periods, categories, titles and the comment are what people wrote, so they
+   * stay as written. The school has its own two periods: one closed, one open.
+   */
+  englishGradebook: {
+    organization: 'Organización Libro Verde E2E',
+    school: 'Colegio Libro Verde E2E',
+    admin: { email: 'gradebook.admin.english.e2e@skooltrak.test', firstName: 'Ada', lastName: 'Registrar', role: 'ORG_ADMIN' },
+    teacher: { email: 'gradebook.teacher.english.e2e@skooltrak.test', firstName: 'Terry', lastName: 'Marker', role: 'TEACHER' },
+    /** The teacher's home: classes at `data.schedule` every day, an assignment due today and a guardian's message. */
+    guardian: { email: 'gradebook.guardian.english.e2e@skooltrak.test', firstName: 'Gina', lastName: 'Verde', role: 'PARENT' },
+    room: 'Aula Verde',
+    assignment: { title: 'Bitácora Verde', key: 'BOTV-1' },
+    familyMessage: 'Buenas tardes, ¿puede revisar el herbario?',
+    course: { name: 'Botánica Verde E2E', code: 'BOT-V' },
+    group: '7°C Verde',
+    periods: { closed: 'Trimestre Verde 1', open: 'Trimestre Verde 2' },
+    categories: { tests: 'Pruebas Verdes', homework: 'Tareas Verdes' },
+    columns: { published: 'Examen Verde', draft: 'Cuaderno Verde', old: 'Herbario Verde' },
+    comment: 'Muy ordenado',
+    reason: 'Error al copiar la nota',
+    /** Scores in the published and the draft column; `EX` is excused. Scale 1 to 5, pass mark 3. */
+    students: [
+      { firstName: 'Nora', lastName: 'Verde', documentId: '8-100-001', scores: [4.8, 4.5] },
+      { firstName: 'Omar', lastName: 'Verde', documentId: '8-100-002', scores: [3.2, 3.2] },
+      { firstName: 'Pia', lastName: 'Verde', documentId: '8-100-003', scores: [2, 2.5] },
+      { firstName: 'Quim', lastName: 'Verde', documentId: '8-100-004', scores: [4, 'EX'] },
+    ],
+  },
 } as const;

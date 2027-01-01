@@ -3,8 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Toast } from '#/ui';
 import { vi } from 'vitest';
-import { PUBLISHED_WHILE_TYPING } from '../gradebook/gradebook-draft';
+import { provideI18n } from '../core/i18n/i18n';
+import { gradebookEs } from '../gradebook/i18n/gradebook.es';
 import StudentGradeForm from './student-grade-form';
+
+const PUBLISHED_WHILE_TYPING = gradebookEs.publishedWhileTyping;
 
 /** BR-ASM-001.8: the column was published after the grade page was read. */
 describe('StudentGradeForm, a change refused for lack of a reason', () => {
@@ -37,7 +40,7 @@ describe('StudentGradeForm, a change refused for lack of a reason', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: Toast, useValue: toast }],
+      providers: [provideI18n(), provideHttpClient(), provideHttpClientTesting(), { provide: Toast, useValue: toast }],
     });
     fixture = TestBed.createComponent(StudentGradeForm);
     fixture.componentRef.setInput('data', {

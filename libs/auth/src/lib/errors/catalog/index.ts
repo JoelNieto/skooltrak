@@ -1,9 +1,11 @@
 import { ACCESS_ERRORS } from './access';
+import { ATTENDANCE_ERRORS } from './attendance';
 import { AUTH_ERRORS } from './auth';
 import { COMMON_ERRORS } from './common';
 import { COMMUNICATION_ERRORS } from './communication';
 import { FAMILY_ERRORS } from './family';
 import { FINANCE_ERRORS } from './finance';
+import { GRADE_ERRORS } from './grades';
 import { ONBOARDING_ERRORS } from './onboarding';
 import { STORE_ERRORS } from './store';
 import type { ErrorNamespace } from './types';
@@ -17,11 +19,13 @@ import { WORK_ERRORS } from './work';
  */
 export const ERROR_CATALOG = {
   access: ACCESS_ERRORS,
+  attendance: ATTENDANCE_ERRORS,
   auth: AUTH_ERRORS,
   common: COMMON_ERRORS,
   communication: COMMUNICATION_ERRORS,
   family: FAMILY_ERRORS,
   finance: FINANCE_ERRORS,
+  grades: GRADE_ERRORS,
   onboarding: ONBOARDING_ERRORS,
   store: STORE_ERRORS,
   users: USER_ERRORS,

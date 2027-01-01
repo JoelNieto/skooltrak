@@ -1,17 +1,14 @@
-import { AuthUserContext } from '@/auth';
-import { apiError } from '@/auth/errors';
+import type { AuthUserContext, Language } from '@/auth';
+import { apiError, errorText, ErrorKey, requestLanguage, translatedFields } from '@/auth/errors';
 import { courseAverage, gradeStatus, meanOf, scoreError } from '@/shared';
 import { EnrollmentStatus, Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { enrolledIn } from '../courses/course-roster';
-import { GradeAccessService, NOT_ENROLLED } from '../grades/grade-access.service';
+import { GradeAccessService } from '../grades/grade-access.service';
 import { GradesService } from '../grades/grades.service';
 import { holdColumns } from '../grades/hold-columns';
 import { alertInBackground } from '../grades/homeroom-alerts';
-import {
-  COMMENT_MAX,
-  COMMENT_TOO_LONG,
-} from '../grades/grade-revisions';
+import { COMMENT_MAX } from '../grades/grade-revisions';
 import { pickCurrentPeriod } from '../home/home-period';
 import { CLOCK, Clock, schoolLocalTime } from '../home/home-time';
 import { assertPeriodWritable, canWriteGrades, gradeDeadline, periodState } from '../periods/period-state';
@@ -32,26 +29,14 @@ import {
   GradebookSavedCells,
 } from './entities/gradebook.entity';
 import { SaveCellsInput } from './dto/save-cells.input';
-import { cellKey, CELLS_CONFLICT, writeCells } from './write-cells';
+import { cellKey, writeCells } from './write-cells';
 import { gradebookCsv, gradebookCsvName } from './gradebook-csv';
 import { effectiveGradeMetric, planMetricSelect } from '../study-plans/plan-settings';
-
-export { CELLS_CONFLICT };
-
-export const SCHOOL_DENIED = 'La escuela no pertenece a tu organización';
-export const PERIOD_INVALID = 'El periodo no pertenece al año escolar actual';
-export const GROUP_INVALID = 'El grupo no tiene estudiantes en este curso';
-
-// ASM-001-S03: saving cells (BR .2, .7, .10).
-export const CELLS_INVALID = 'Hay valores inválidos; corrígelos antes de guardar';
-export const METRIC_MISSING = 'Escala de notas no configurada';
-export const COLUMN_INVALID = 'La calificación no pertenece a este curso y periodo';
-export const CELL_REPEATED = 'Celda repetida';
-export const EXCUSED_WITH_SCORE = 'Una nota exenta no lleva calificación';
 
 /** `classGroupId` value that selects the roster's students without a class group. */
 export const NO_GROUP = 'none';
 const NO_GROUP_NAME = 'Sin grupo';
+const NO_GROUP_FILE_NAME: Record<Language, string> = { es: NO_GROUP_NAME, en: 'No group' };
 
 type Decimalish = { toNumber(): number } | number;
 const num = (v: Decimalish) => (typeof v === 'number' ? v : v.toNumber());
@@ -81,13 +66,13 @@ export class GradebookService {
 
   /** FR-ASM-001.1: the caller's courses in the school (admins: all of them), last graded first. */
   async courses(user: AuthUserContext | undefined, schoolId: string | undefined): Promise<GradebookCourses> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const organizationId = user.organizationId;
     if (!organizationId) throw new ForbiddenException(apiError('access.organizationRequired'));
-    if (!schoolId) throw new BadRequestException('schoolId is required');
+    if (!schoolId) throw new BadRequestException(apiError('grades.schoolRequired'));
 
     const school = await this.prisma.school.findFirst({ where: { id: schoolId, organizationId }, select: { id: true } });
-    if (!school) throw new ForbiddenException(SCHOOL_DENIED);
+    if (!school) throw new ForbiddenException(apiError('access.schoolDenied'));
 
     const where: Prisma.CourseWhereInput = { schoolId, organizationId };
     if (!this.access.isAdmin(user)) {
@@ -158,7 +143,7 @@ export class GradebookService {
     // FR .3: the requested period of the current year, else the current one (BR-HOM-001.3).
     let periodId: string | null;
     if (query.periodId) {
-      if (!periods.some((p) => p.id === query.periodId)) throw new BadRequestException(PERIOD_INVALID);
+      if (!periods.some((p) => p.id === query.periodId)) throw new BadRequestException(apiError('family.periodNotCurrentYear'));
       periodId = query.periodId;
     } else {
       const today = schoolLocalTime(this.clock.now(), course.school.timezone).date;
@@ -171,7 +156,7 @@ export class GradebookService {
     if (query.classGroupId) {
       const wanted = query.classGroupId === NO_GROUP ? null : query.classGroupId;
       selected = classGroups.find((g) => g.id === wanted);
-      if (!selected) throw new BadRequestException(GROUP_INVALID);
+      if (!selected) throw new BadRequestException(apiError('grades.groupInvalid'));
     } else {
       selected = classGroups[0];
     }
@@ -310,7 +295,7 @@ export class GradebookService {
       },
     });
     const metric = effectiveGradeMetric(course.studyPlan);
-    if (!metric) throw new BadRequestException({ message: METRIC_MISSING, cells: [] });
+    if (!metric) throw new BadRequestException({ ...apiError('grades.metricMissing'), cells: [] });
     const scale = { minimum: num(metric.minimum), maximum: num(metric.maximum) };
 
     const gradeIds = [...new Set(input.cells.map((c) => c.gradeId))];
@@ -334,21 +319,31 @@ export class GradebookService {
     const onRoster = new Set(roster.map((s) => s.id));
 
     const seen = new Set<string>();
-    const invalid: { gradeId: string; studentId: string; reason: string }[] = [];
+    // Each reason is written in the language the response turns out to be in (LOC-001 FR .9).
+    const invalid: { gradeId: string; studentId: string; reason: (language: Language) => string }[] = [];
+    const refused = (key: ErrorKey) => (language: Language) => errorText(key, undefined, language);
     for (const cell of input.cells) {
       const key = cellKey(cell);
       const grade = gradeById.get(cell.gradeId);
-      let reason: string | null = null;
-      if (seen.has(key)) reason = CELL_REPEATED;
-      else if (!grade || grade.courseId !== courseId || grade.periodId !== input.periodId) reason = COLUMN_INVALID;
-      else if (!onRoster.has(cell.studentId)) reason = NOT_ENROLLED;
-      else if (cell.excused && cell.score !== null && cell.score !== undefined) reason = EXCUSED_WITH_SCORE;
-      else if (cell.score !== null && cell.score !== undefined) reason = scoreError(cell.score, scale);
-      if (!reason && (cell.comment?.length ?? 0) > COMMENT_MAX) reason = COMMENT_TOO_LONG;
+      const { score } = cell;
+      let reason: ((language: Language) => string) | null = null;
+      if (seen.has(key)) reason = refused('grades.cellRepeated');
+      else if (!grade || grade.courseId !== courseId || grade.periodId !== input.periodId) reason = refused('grades.columnInvalid');
+      else if (!onRoster.has(cell.studentId)) reason = refused('grades.notEnrolled');
+      else if (cell.excused && score !== null && score !== undefined) reason = refused('grades.excusedWithScore');
+      else if (score !== null && score !== undefined && scoreError(score, scale)) {
+        reason = (language) => scoreError(score, scale, language) as string;
+      }
+      if (!reason && (cell.comment?.length ?? 0) > COMMENT_MAX) reason = refused('grades.commentTooLong');
       seen.add(key);
       if (reason) invalid.push({ gradeId: cell.gradeId, studentId: cell.studentId, reason });
     }
-    if (invalid.length) throw new BadRequestException({ message: CELLS_INVALID, cells: invalid });
+    if (invalid.length) {
+      throw new BadRequestException({
+        ...apiError('grades.cellsInvalid'),
+        ...translatedFields((language) => ({ cells: invalid.map((cell) => ({ ...cell, reason: cell.reason(language) })) })),
+      });
+    }
 
     const published = new Set<string>();
     try {
@@ -360,8 +355,11 @@ export class GradebookService {
           const gone = input.cells.filter((cell) => !here.has(cell.gradeId));
           if (gone.length) {
             throw new BadRequestException({
-              message: CELLS_INVALID,
-              cells: gone.map(({ gradeId, studentId }) => ({ gradeId, studentId, reason: COLUMN_INVALID })),
+              ...apiError('grades.cellsInvalid'),
+              ...translatedFields((language) => {
+                const reason = errorText('grades.columnInvalid', undefined, language);
+                return { cells: gone.map(({ gradeId, studentId }) => ({ gradeId, studentId, reason })) };
+              }),
             });
           }
           await assertPeriodWritable(tx, user, input.periodId, course.schoolId, this.clock.now());
@@ -387,7 +385,7 @@ export class GradebookService {
     } catch (error) {
       // A row created by someone else between our check and our insert (unique pair, BR .10).
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException({ message: CELLS_CONFLICT, cells: [] });
+        throw new ConflictException({ ...apiError('grades.cellsConflict'), cells: [] });
       }
       throw error;
     }
@@ -406,7 +404,7 @@ export class GradebookService {
       select: { id: true, courseId: true, periodId: true },
     });
     const foreign = ids.filter((id) => !columns.some((c) => c.id === id && c.courseId === courseId));
-    if (foreign.length) throw new BadRequestException(COLUMN_INVALID);
+    if (foreign.length) throw new BadRequestException(apiError('grades.columnInvalid'));
     // BR-ASM-002.2: every column's period must accept the caller's changes.
     for (const periodId of new Set(columns.map((c) => c.periodId))) {
       await this.access.assertPeriodWritable(user, periodId, courseId, this.clock.now());
@@ -416,7 +414,7 @@ export class GradebookService {
       async (tx) => {
         const held = await holdColumns(tx, ids, 'publish');
         if (held.length !== ids.length || held.some((c) => c.courseId !== courseId)) {
-          throw new BadRequestException(COLUMN_INVALID);
+          throw new BadRequestException(apiError('grades.columnInvalid'));
         }
         const { schoolId } = await tx.course.findUniqueOrThrow({ where: { id: courseId }, select: { schoolId: true } });
         for (const periodId of new Set(held.map((c) => c.periodId))) {
@@ -457,11 +455,15 @@ export class GradebookService {
     user: AuthUserContext | undefined,
     courseId: string,
     query: { periodId?: string; classGroupId?: string },
+    acceptLanguage?: unknown,
   ): Promise<{ filename: string; csv: string }> {
     const book = await this.gradebook(user, courseId, query);
+    const language = await requestLanguage({ headers: { 'accept-language': acceptLanguage }, user }, () => this.prisma);
     const period = book.periods.find((p) => p.id === book.periodId)?.name;
-    const group = book.classGroups.find((g) => g.id === book.classGroupId)?.name;
-    return { filename: gradebookCsvName([book.course.name, period, group]), csv: gradebookCsv(book) };
+    const selected = book.classGroups.find((g) => g.id === book.classGroupId);
+    // The students without a group are the app's own "Sin grupo"; a group's name is the school's.
+    const group = selected?.id === null ? NO_GROUP_FILE_NAME[language] : selected?.name;
+    return { filename: gradebookCsvName([book.course.name, period, group], language), csv: gradebookCsv(book, language) };
   }
 
   /** FR-ASM-001.11: the course's assignments, newest first, with the column linked to each. */

@@ -16,19 +16,11 @@ jest.mock('./grades.service', () => ({ GradesService: class {} }));
 jest.mock('../student-grades/student-grades.service', () => ({ StudentGradesService: class {} }));
 jest.mock('../grade-buckets/grade-buckets.service', () => ({ GradeBucketsService: class {} }));
 
+import { apiError, ErrorKey, ErrorParams, errorText } from '@/auth/errors';
 import { Perm, PERMISSIONS_KEY } from '@/auth';
 import { GradeBucketsController } from '../grade-buckets/grade-buckets.controller';
 import { StudentGradesController } from '../student-grades/student-grades.controller';
-import {
-  BUCKET_MISMATCH,
-  GradeAccessService,
-  MOVE_DENIED,
-  NOT_ENROLLED,
-  READ_DENIED,
-  UNPUBLISH_DENIED,
-  WRITE_DENIED,
-} from './grade-access.service';
-import { periodClosedMessage, periodLockedMessage } from '../periods/period-state';
+import { GradeAccessService, MOVE_DENIED } from './grade-access.service';
 import { GradesController } from './grades.controller';
 
 /**
@@ -204,14 +196,14 @@ function build() {
   };
 }
 
-const refusedWith = (message: string) => expect.objectContaining({ message });
+const refusedWith = (key: ErrorKey, params?: ErrorParams) => expect.objectContaining({ response: apiError(key, params) });
 
 describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
   describe('student', () => {
     it('cannot change a score, even with the write permission', async () => {
       const { studentGradesCtrl, studentGradesService } = build();
       await expect(studentGradesCtrl.update(STUDENT as never, { id: 'SG1', score: 5 } as never)).rejects.toEqual(
-        refusedWith(WRITE_DENIED),
+        refusedWith('grades.writeDenied'),
       );
       expect(studentGradesService.update).not.toHaveBeenCalled();
     });
@@ -222,7 +214,7 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
         ForbiddenException,
       );
       await expect(studentGradesCtrl.averageCourseScoreForStudent(STUDENT as never, 'S2', 'C1', 'p')).rejects.toEqual(
-        refusedWith(READ_DENIED),
+        refusedWith('family.gradesDenied'),
       );
     });
 
@@ -239,8 +231,8 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
       const rows = await gradesCtrl.findByCourseId(STUDENT as never, 'C1');
       expect(rows.map((g) => g.id)).toEqual(['GR1']);
       expect(rows[0].studentGrades.map((sg) => sg.studentId)).toEqual(['S1']);
-      await expect(gradesCtrl.findOne(STUDENT as never, 'GR2')).rejects.toEqual(refusedWith(READ_DENIED));
-      await expect(studentGradesCtrl.findOne(STUDENT as never, 'SG-draft')).rejects.toEqual(refusedWith(READ_DENIED));
+      await expect(gradesCtrl.findOne(STUDENT as never, 'GR2')).rejects.toEqual(refusedWith('family.gradesDenied'));
+      await expect(studentGradesCtrl.findOne(STUDENT as never, 'SG-draft')).rejects.toEqual(refusedWith('family.gradesDenied'));
     });
 
     it('counts a CSV-imported classmate as enrolled through the study plan', async () => {
@@ -262,7 +254,7 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
       const child = await studentGradesCtrl.findByCourseId(PARENT as never, 'C1', undefined, 'S1');
       expect(child.map((r) => r.id)).toEqual(['SG1']);
       await expect(studentGradesCtrl.findByCourseId(PARENT as never, 'C1', undefined, 'S2')).rejects.toEqual(
-        refusedWith(READ_DENIED),
+        refusedWith('family.gradesDenied'),
       );
     });
   });
@@ -286,10 +278,10 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
     it("cannot publish or edit another teacher's course", async () => {
       const { gradesCtrl, gradesService, bucketsCtrl } = build();
       await expect(gradesCtrl.update(OTHER_TEACHER as never, { id: 'GR2', published: true } as never)).rejects.toEqual(
-        refusedWith(WRITE_DENIED),
+        refusedWith('grades.writeDenied'),
       );
       await expect(bucketsCtrl.update(OTHER_TEACHER as never, { id: 'B1', weight: 50 } as never)).rejects.toEqual(
-        refusedWith(WRITE_DENIED),
+        refusedWith('grades.writeDenied'),
       );
       expect(gradesService.update).not.toHaveBeenCalled();
     });
@@ -297,7 +289,7 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
     it('cannot unpublish; an admin can (BR-ASM-001.9)', async () => {
       const { gradesCtrl, gradesService } = build();
       await expect(gradesCtrl.update(TEACHER as never, { id: 'GR1', published: false } as never)).rejects.toEqual(
-        refusedWith(UNPUBLISH_DENIED),
+        refusedWith('grades.unpublishDenied'),
       );
       expect(gradesService.update).not.toHaveBeenCalled();
       await gradesCtrl.update(ADMIN as never, { id: 'GR1', published: false } as never);
@@ -307,17 +299,17 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
     it('cannot move a record to another course or student, or use another course\'s bucket', async () => {
       const { gradesCtrl, studentGradesCtrl, bucketsCtrl } = build();
       await expect(gradesCtrl.update(TEACHER as never, { id: 'GR1', courseId: 'C2' } as never)).rejects.toEqual(
-        refusedWith(MOVE_DENIED),
+        refusedWith('grades.moveDenied'),
       );
       await expect(studentGradesCtrl.update(TEACHER as never, { id: 'SG1', studentId: 'S2' } as never)).rejects.toEqual(
-        refusedWith(MOVE_DENIED),
+        refusedWith('grades.moveDenied'),
       );
       await expect(bucketsCtrl.update(TEACHER as never, { id: 'B1', courseId: 'C2' } as never)).rejects.toEqual(
-        refusedWith(MOVE_DENIED),
+        expect.objectContaining({ message: MOVE_DENIED }),
       );
       await expect(
         gradesCtrl.create(TEACHER as never, { courseId: 'C1', bucketId: 'B9', title: 'Quiz', periodId: 'p', date: new Date() }),
-      ).rejects.toEqual(refusedWith(BUCKET_MISMATCH));
+      ).rejects.toEqual(refusedWith('grades.bucketMismatch'));
     });
 
     it('only creates score rows for students enrolled in the course', async () => {
@@ -326,7 +318,7 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
       expect(studentGradesService.create).toHaveBeenCalledTimes(1);
       await expect(
         studentGradesCtrl.create(TEACHER as never, { gradeId: 'GR1', studentId: 'S9', score: 4 }),
-      ).rejects.toEqual(refusedWith(NOT_ENROLLED));
+      ).rejects.toEqual(refusedWith('grades.notEnrolled'));
     });
   });
 
@@ -337,14 +329,14 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
       expect(rows.map((g) => g.id)).toEqual(['GR1']);
       expect(rows[0].studentGrades.map((sg) => sg.studentId).sort()).toEqual(['S1', 'S2']);
       await expect(studentGradesCtrl.findByCourseId(HOMEROOM as never, 'C1', undefined, 'S3')).rejects.toEqual(
-        refusedWith(READ_DENIED),
+        refusedWith('family.gradesDenied'),
       );
     });
 
     it('cannot write', async () => {
       const { studentGradesCtrl } = build();
       await expect(studentGradesCtrl.update(HOMEROOM as never, { id: 'SG1', score: 1 } as never)).rejects.toEqual(
-        refusedWith(WRITE_DENIED),
+        refusedWith('grades.writeDenied'),
       );
     });
   });
@@ -360,12 +352,12 @@ describe('ASM-001-S01 — grade endpoints are scoped (BR-ASM-001.13)', () => {
     it('is refused on another organization', async () => {
       const { gradesCtrl, studentGradesCtrl, bucketsCtrl, gradesService } = build();
       await expect(gradesCtrl.update(ADMIN as never, { id: 'GR9', published: false } as never)).rejects.toEqual(
-        refusedWith(WRITE_DENIED),
+        refusedWith('grades.writeDenied'),
       );
-      await expect(gradesCtrl.findByCourseId(ADMIN as never, 'C2')).rejects.toEqual(refusedWith(READ_DENIED));
-      await expect(studentGradesCtrl.remove(ADMIN as never, 'SG9')).rejects.toEqual(refusedWith(WRITE_DENIED));
+      await expect(gradesCtrl.findByCourseId(ADMIN as never, 'C2')).rejects.toEqual(refusedWith('family.gradesDenied'));
+      await expect(studentGradesCtrl.remove(ADMIN as never, 'SG9')).rejects.toEqual(refusedWith('grades.writeDenied'));
       await expect(bucketsCtrl.create(ADMIN as never, { courseId: 'C2', name: 'Tests', weight: 30 })).rejects.toEqual(
-        refusedWith(WRITE_DENIED),
+        refusedWith('grades.writeDenied'),
       );
       expect(gradesService.update).not.toHaveBeenCalled();
     });
@@ -407,7 +399,7 @@ describe('ASM-001-S01 — every handler declares its permission', () => {
 
 describe('ASM-002-S01 — every teacher write path is locked in a period in review (BR-ASM-002.2)', () => {
   const OTHER_ADMIN = user('u-admin9', 'ORG_ADMIN', 'org-2');
-  const locked = refusedWith(periodLockedMessage('Trimestre 1'));
+  const locked = refusedWith('grades.periodLocked', { period: 'Trimestre 1' });
   const newGrade = (periodId: string) => ({ courseId: 'C1', bucketId: 'B1', title: 'Quiz', periodId, date: new Date() });
 
   // The period guard reads "assertPeriodForCourse" first; stand in for it, as it needs the real period tables.
@@ -470,16 +462,16 @@ describe('ASM-002-S01 — every teacher write path is locked in a period in revi
 
   it("answers 403, not 409, to another organization's admin and to another teacher @BR-ASM-002.13", async () => {
     const { gradesCtrl, studentGradesCtrl } = buildWithPeriods();
-    await expect(gradesCtrl.create(OTHER_ADMIN as never, newGrade('P-rev'))).rejects.toEqual(refusedWith(WRITE_DENIED));
-    await expect(gradesCtrl.update(OTHER_ADMIN as never, { id: 'GR-rev', title: 'x' } as never)).rejects.toEqual(refusedWith(WRITE_DENIED));
-    await expect(gradesCtrl.remove(OTHER_ADMIN as never, 'GR-rev')).rejects.toEqual(refusedWith(WRITE_DENIED));
-    await expect(studentGradesCtrl.update(OTHER_ADMIN as never, { id: 'SG-rev', score: 4 } as never)).rejects.toEqual(refusedWith(WRITE_DENIED));
-    await expect(studentGradesCtrl.remove(OTHER_TEACHER as never, 'SG-rev')).rejects.toEqual(refusedWith(WRITE_DENIED));
+    await expect(gradesCtrl.create(OTHER_ADMIN as never, newGrade('P-rev'))).rejects.toEqual(refusedWith('grades.writeDenied'));
+    await expect(gradesCtrl.update(OTHER_ADMIN as never, { id: 'GR-rev', title: 'x' } as never)).rejects.toEqual(refusedWith('grades.writeDenied'));
+    await expect(gradesCtrl.remove(OTHER_ADMIN as never, 'GR-rev')).rejects.toEqual(refusedWith('grades.writeDenied'));
+    await expect(studentGradesCtrl.update(OTHER_ADMIN as never, { id: 'SG-rev', score: 4 } as never)).rejects.toEqual(refusedWith('grades.writeDenied'));
+    await expect(studentGradesCtrl.remove(OTHER_TEACHER as never, 'SG-rev')).rejects.toEqual(refusedWith('grades.writeDenied'));
   });
 });
 
 describe('ASM-002-S02 — a closed period refuses everyone on every grade write path (BR-ASM-002.3)', () => {
-  const closed = refusedWith(periodClosedMessage('Trimestre 1'));
+  const closed = refusedWith('grades.periodClosed', { period: 'Trimestre 1' });
   const newGrade = (periodId: string) => ({ courseId: 'C1', bucketId: 'B1', title: 'Quiz', periodId, date: new Date() });
 
   beforeEach(() => closedPeriods.add('P-rev'));
@@ -500,7 +492,7 @@ describe('ASM-002-S02 — a closed period refuses everyone on every grade write 
     expect(gradesService.create).not.toHaveBeenCalled();
     expect(gradesService.update).not.toHaveBeenCalled();
     expect(gradesService.remove).not.toHaveBeenCalled();
-    expect(periodClosedMessage('Trimestre 1')).toBe('El periodo Trimestre 1 está cerrado');
+    expect(errorText('grades.periodClosed', { period: 'Trimestre 1' })).toBe('El periodo Trimestre 1 está cerrado');
   });
 
   it('answers 409 when PATCH /grades moves a column into or out of the closed period', async () => {
@@ -537,6 +529,6 @@ describe('ASM-002-S02 — a closed period refuses everyone on every grade write 
   it("answers 403, not 409, to another organization's admin @BR-ASM-002.13", async () => {
     const { gradesCtrl } = buildWithPeriods();
     const other = user('u-admin9', 'ORG_ADMIN', 'org-2');
-    await expect(gradesCtrl.update(other as never, { id: 'GR-rev', title: 'x' } as never)).rejects.toEqual(refusedWith(WRITE_DENIED));
+    await expect(gradesCtrl.update(other as never, { id: 'GR-rev', title: 'x' } as never)).rejects.toEqual(refusedWith('grades.writeDenied'));
   });
 });

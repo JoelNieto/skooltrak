@@ -92,7 +92,7 @@ for (const width of [1280, 390]) {
       await page.goto(`/grades/${id}`);
       await page.getByRole('row', { name: /Ana Notas/ }).getByRole('cell').nth(1).click();
       const dialog = page.getByRole('dialog');
-      const score = dialog.getByRole('spinbutton', { name: 'Calificacion' });
+      const score = dialog.getByRole('spinbutton', { name: 'Calificación' });
       await expect(score).toHaveValue('3');
       const reason = dialog.getByRole('textbox', { name: /Motivo del cambio/ });
       await expect(reason).toHaveCount(0);

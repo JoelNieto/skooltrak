@@ -23,7 +23,7 @@ import { fieldInvalid, requireText } from '@/auth/pick-fields';
 
 export const ATTENDANCE_DENIED = errorText('work.courseAttendanceDenied');
 export const STUDENT_ATTENDANCE_DENIED = errorText('work.studentAttendanceDenied');
-export const RECORDS_NOT_ENROLLED = 'Hay estudiantes que no pertenecen a este curso y grupo';
+export const RECORDS_NOT_ENROLLED = errorText('attendance.recordsNotEnrolled');
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
 
@@ -63,7 +63,7 @@ export class AttendanceService {
   /** Throws 403 unless the caller is an admin of the course's organization or its teacher. */
   private async assertCourseStaff(courseId: string | undefined): Promise<{ organizationId: string }> {
     const user = this.caller();
-    if (!courseId) throw new BadRequestException('courseId es obligatorio');
+    if (!courseId) throw new BadRequestException(apiError('attendance.courseRequired'));
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
       select: { organizationId: true, teacher: { select: { userId: true } } },
@@ -120,7 +120,7 @@ export class AttendanceService {
     const enrolled = await this.prisma.student.count({
       where: { id: { in: studentIds }, classGroupId: input.classGroupId, ...enrolledIn(input.courseId) },
     });
-    if (enrolled !== studentIds.length) throw new BadRequestException(RECORDS_NOT_ENROLLED);
+    if (enrolled !== studentIds.length) throw new BadRequestException(apiError('attendance.recordsNotEnrolled'));
 
     // Get teacher ID from user
     const teacher = await this.prisma.teacher.findUnique({
@@ -128,7 +128,7 @@ export class AttendanceService {
     });
 
     if (!teacher) {
-      throw new BadRequestException('Teacher not found for this user');
+      throw new BadRequestException(apiError('attendance.noTeacherProfile'));
     }
 
     // Check if session already exists for this course, group, and date
@@ -143,9 +143,7 @@ export class AttendanceService {
     });
 
     if (existingSession) {
-      throw new BadRequestException(
-        'An attendance session already exists for this course, group, and date',
-      );
+      throw new BadRequestException(apiError('attendance.sessionExists'));
     }
 
     const session = await this.prisma.attendanceSession.create({
@@ -247,7 +245,7 @@ export class AttendanceService {
 
   async findOne(id: string) {
     const session = await this.prisma.attendanceSession.findUnique({ where: { id }, select: { courseId: true } });
-    if (!session) throw new NotFoundException('Attendance session not found');
+    if (!session) throw new NotFoundException(apiError('attendance.sessionNotFound'));
     await this.assertCourseStaff(session.courseId);
     return this.prisma.attendanceSession.findUnique({
       where: { id },
@@ -271,7 +269,7 @@ export class AttendanceService {
     });
 
     if (!record) {
-      throw new NotFoundException('Attendance record not found');
+      throw new NotFoundException(apiError('attendance.recordNotFound'));
     }
 
     await this.assertCourseStaff(record.attendanceSession.courseId);
@@ -299,7 +297,7 @@ export class AttendanceService {
       select: { attendanceSession: { select: { courseId: true } } },
     });
     if (found.length !== ids.length) {
-      throw new NotFoundException('Attendance record not found');
+      throw new NotFoundException(apiError('attendance.recordNotFound'));
     }
     for (const courseId of new Set(found.map((r) => r.attendanceSession.courseId))) {
       await this.assertCourseStaff(courseId);
@@ -328,7 +326,7 @@ export class AttendanceService {
     });
 
     if (!session) {
-      throw new NotFoundException('Attendance session not found');
+      throw new NotFoundException(apiError('attendance.sessionNotFound'));
     }
 
     await this.assertCourseStaff(session.courseId);

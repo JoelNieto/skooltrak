@@ -19,7 +19,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CoursesService } from '../courses/courses.service';
 import { CreateGradeInput } from './dto/create-grade.input';
 import { UpdateGradeInput } from './dto/update-grade.input';
-import { GradeAccessService, MOVE_DENIED, scopeGrade } from './grade-access.service';
+import { GradeAccessService, scopeGrade } from './grade-access.service';
 import { GradesService } from './grades.service';
 
 /**
@@ -88,7 +88,7 @@ export class GradesController {
     const existing = await this.access.gradeRef(updateGradeInput.id);
     await this.access.assertCanWriteCourse(req.user, existing.courseId);
     if (updateGradeInput.courseId && updateGradeInput.courseId !== existing.courseId) {
-      throw new BadRequestException(MOVE_DENIED);
+      throw new BadRequestException(apiError('grades.moveDenied'));
     }
     if (updateGradeInput.bucketId) {
       await this.access.assertBucketInCourse(updateGradeInput.bucketId, existing.courseId);

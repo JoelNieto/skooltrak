@@ -25,8 +25,12 @@ import { RouterLink } from '@angular/router';
 import AttendanceForm from './attendance/attendance-form';
 import { CommandPalette } from './core/command-palette';
 import Store from './core/store';
-import { LanguageFormats } from '@/shared';
-import { atTime, capitalize, oneDecimal, sentence, theTime } from './core/formatting';
+import { assignmentTypeOf } from '@/shared';
+import { ATTENDANCE_TEXTS } from './attendance/i18n/attendance.texts';
+import { capitalize, oneDecimal, sentence } from './core/formatting';
+import { I18n } from './core/i18n/i18n';
+import { keptValue, loaded } from './core/loaded';
+import { TEACHER_HOME_TEXTS, TeacherHomeT } from './teacher-home/i18n/teacher-home.texts';
 
 /** `GET /api/v1/home/teacher/today` (HOM-001 FR .6 .37 .38). */
 type TeacherSlotState = 'DONE' | 'NOW' | 'LATER' | 'MISSED' | 'PAST';
@@ -75,8 +79,8 @@ export type TeacherToday = {
 };
 
 /** What "Tu día" shows (FR-HOM-001.37): one of four states of BR-HOM-001.25. */
-/** `at` is "a las 8:40 a. m.", for the sentence about the next class. */
-type TuDiaRow = { time: string; at?: string; title: string; meta: string; location: string; isClass: boolean };
+/** `start` is the class's `HH:mm`, for the sentence about the next one. */
+type TuDiaRow = { time: string; start?: string; title: string; meta: string; location: string; isClass: boolean };
 type TuDia = {
   /** In class: the status dot is Runner Orange. */
   live: boolean;
@@ -100,7 +104,8 @@ type TuDia = {
 const TICK_MS = 60_000;
 const REFETCH_EVERY_TICKS = 5;
 const PHONE_QUERY = '(max-width: 639px)';
-const ORDINALS = ['primera', 'segunda', 'tercera', 'cuarta', 'quinta', 'sexta', 'séptima', 'octava', 'novena', 'décima'];
+/** Up to which class of the day is counted in words ("Estás en la tercera."). */
+const ORDINALS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] as const;
 
 /** `GET /api/v1/home/teacher/summary` (HOM-001 FR .5 .7 .8). */
 type TeacherSummary = {
@@ -189,16 +194,6 @@ type PendingRow = {
   query?: Record<string, string>;
 };
 
-/** Labels as in the assignment form. */
-const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone }> = {
-  NEW: { label: 'Nuevo', tone: 'neutral' },
-  HOMEWORK: { label: 'Tarea', tone: 'info' },
-  EXAM: { label: 'Examen', tone: 'warning' },
-  PROJECT: { label: 'Proyecto', tone: 'action' },
-  QUIZ: { label: 'Quiz', tone: 'neutral' },
-  PAPER: { label: 'Ensayo', tone: 'success' },
-};
-
 @Component({
   selector: 'app-teacher-home',
   imports: [
@@ -233,18 +228,18 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
           (click)="palette.show()"
         >
           <ui-icon name="search" class="text-base" />
-          <span class="flex-1 text-left">Buscar o ir a…</span>
+          <span class="flex-1 text-left">{{ t('search') }}</span>
           <kbd class="type-caption rounded-full bg-surface-2 px-2 text-ink" aria-hidden="true">{{ palette.shortcutLabel }}</kbd>
         </button>
       }
     </header>
 
-    <section uiCard class="mb-7" aria-label="Tu día" [attr.aria-busy]="!today.hasValue() && !today.error()">
+    <section uiCard class="mb-7" [attr.aria-label]="t('day.label')" [attr.aria-busy]="!today.hasValue() && !today.error()">
       <div class="px-4 pt-6 pb-5 sm:px-7 sm:pt-7">
         @if (today.error()) {
           <div uiAlert tone="danger" role="alert">
-            <span>No se pudo cargar tu horario de hoy.</span>
-            <button uiButton variant="ghost" size="sm" type="button" (click)="today.reload()">Reintentar</button>
+            <span>{{ t('day.loadFailed') }}</span>
+            <button uiButton variant="ghost" size="sm" class="whitespace-nowrap" type="button" (click)="today.reload()">{{ t('retry') }}</button>
           </div>
         } @else if (tuDia(); as c) {
           <div class="flex flex-wrap items-start gap-x-12 gap-y-6">
@@ -262,7 +257,7 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
               <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-3">
                 @if (c.canTakeAttendance && c.slot) {
                   <button uiButton variant="primary" size="lg" type="button" class="w-full sm:w-auto" (click)="takeAttendance(c.slot)">
-                    Tomar asistencia
+                    {{ t('day.takeAttendance') }}
                   </button>
                 } @else if (c.taken) {
                   <p class="flex items-center gap-2 font-medium text-ink-strong">
@@ -272,7 +267,7 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
                 }
                 <a class="link link-primary font-medium" [routerLink]="c.link.route">{{ c.link.label }}</a>
                 @if (c.remoteLink) {
-                  <a class="link link-primary font-medium" [href]="c.remoteLink" target="_blank" rel="noopener noreferrer">Abrir enlace</a>
+                  <a class="link link-primary font-medium" [href]="c.remoteLink" target="_blank" rel="noopener noreferrer">{{ t('day.openLink') }}</a>
                 }
               </div>
             </div>
@@ -307,10 +302,10 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
               <span>{{ daySummary() }}</span>
               @if (missedSlots(); as missed) {
                 @if (missed.length) {
-                  <span class="font-medium text-warning">{{ missed.length }} sin asistencia:</span>
+                  <span class="font-medium text-warning">{{ t('day.missed', { count: missed.length }) }}</span>
                   @for (m of missed; track m.id) {
                     <button type="button" class="link link-primary font-medium" (click)="takeAttendance(m)">
-                      Tomar asistencia de {{ m.classGroup.name }}
+                      {{ t('day.takeFor', { group: m.classGroup.name }) }}
                     </button>
                   }
                 }
@@ -318,7 +313,7 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
             </p>
           }
         } @else {
-          <div aria-label="Cargando">
+          <div [attr.aria-label]="t('loading')">
             <span uiSkeleton class="block h-4 w-1/3"></span>
             <span uiSkeleton class="mt-3 block h-10 w-2/3"></span>
             <span uiSkeleton class="mt-3 block h-4 w-1/2"></span>
@@ -328,47 +323,43 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
       </div>
     </section>
 
-    @if (summary.value()?.periodClose; as close) {
+    @if (summaryData()?.periodClose) {
       <div uiAlert tone="info" class="mb-4">
         <ui-icon name="calendar-clock" />
         <span class="flex-1">
           <strong>{{ periodCloseTitle() }}</strong>
-          @if (summary.value()?.grades; as grades) {
-            @if (grades.coursesWithEmptyCells > 0) {
-              · faltan notas en {{ grades.coursesWithEmptyCells }} de tus {{ grades.totalCourses }} cursos.
-            } @else {
-              · tus cursos tienen todas las notas.
-            }
+          @if (summaryData()?.grades; as grades) {
+            {{ missingGrades(grades) }}
           }
         </span>
-        <a routerLink="/courses" class="link font-medium">Ver mis cursos</a>
+        <a routerLink="/courses" class="link font-medium">{{ t('close.viewCourses') }}</a>
       </div>
     }
 
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       <lib-stat-card
-        label="Entregas por revisar"
+        [label]="t('stats.toReview')"
         [value]="toReviewValue()"
         [helper]="toReviewHelper()"
         icon="inbox"
         color="warning"
       />
       <lib-stat-card
-        label="Asistencia de mis grupos"
+        [label]="t('stats.attendance')"
         [value]="attendanceValue()"
         [helper]="attendanceHelper()"
         icon="user-check"
         color="success"
       />
       <lib-stat-card
-        label="Promedio de mis cursos"
+        [label]="t('stats.average')"
         [value]="averageValue()"
         [helper]="averageHelper()"
         icon="star"
         color="primary"
       />
       <lib-stat-card
-        label="Mensajes de acudientes"
+        [label]="t('stats.messages')"
         [value]="messagesValue()"
         [helper]="messagesHelper()"
         icon="messages-square"
@@ -379,24 +370,24 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
     <div class="mt-6 flex flex-wrap gap-6">
       <section uiCard bleed class="min-w-0 flex-[1_1_340px]" aria-labelledby="pending-title">
         <div uiCardBody>
-          <h2 id="pending-title" class="text-base font-semibold text-ink-strong">Pendientes</h2>
+          <h2 id="pending-title" class="text-base font-semibold text-ink-strong">{{ t('pending.title') }}</h2>
           @if (summary.isLoading()) {
             <div class="flex justify-center py-8"><span uiSpinner></span></div>
           } @else if (summary.error()) {
             <div uiAlert tone="danger" role="alert" class="mt-2">
-              <span>No se pudieron cargar tus pendientes.</span>
-              <button uiButton variant="ghost" size="sm" type="button" (click)="summary.reload()">Reintentar</button>
+              <span>{{ t('pending.loadFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" class="whitespace-nowrap" type="button" (click)="summary.reload()">{{ t('retry') }}</button>
             </div>
           } @else if (pendingRows().length === 0) {
             <lib-empty-state
-              title="Todo al día"
-              description="No tienes entregas ni notas pendientes."
+              [title]="t('pending.emptyTitle')"
+              [description]="t('pending.emptyText')"
               icon="circle-check-big"
               color="success"
             />
           } @else {
             <ul class="mt-1 flex flex-col">
-              @for (row of pendingRows(); track row.title) {
+              @for (row of pendingRows(); track row.icon) {
                 <li class="border-t border-line first:border-t-0">
                   <a
                     [routerLink]="row.link"
@@ -424,20 +415,20 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
       <section uiCard bleed class="min-w-0 flex-[999_1_560px]" aria-labelledby="week-title">
         <div uiCardBody>
           <div class="flex items-center justify-between">
-            <h2 id="week-title" class="text-base font-semibold text-ink-strong">Asignaciones de la semana</h2>
-            <a routerLink="/assignments" class="link link-primary text-sm">Ver todas</a>
+            <h2 id="week-title" class="text-base font-semibold text-ink-strong">{{ t('week.title') }}</h2>
+            <a routerLink="/assignments" class="link link-primary text-sm">{{ t('week.viewAll') }}</a>
           </div>
           @if (week.isLoading()) {
             <div class="flex justify-center py-8"><span uiSpinner></span></div>
           } @else if (week.error()) {
             <div uiAlert tone="danger" role="alert" class="mt-2">
-              <span>No se pudieron cargar las asignaciones de la semana.</span>
-              <button uiButton variant="ghost" size="sm" type="button" (click)="week.reload()">Reintentar</button>
+              <span>{{ t('week.loadFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" class="whitespace-nowrap" type="button" (click)="week.reload()">{{ t('retry') }}</button>
             </div>
           } @else if (weekItems().length === 0) {
             <lib-empty-state
-              title="Sin asignaciones esta semana"
-              description="Las asignaciones de tus cursos con fecha esta semana aparecerán aquí."
+              [title]="t('week.emptyTitle')"
+              [description]="t('week.emptyText')"
               icon="clipboard-list"
             />
           } @else {
@@ -454,7 +445,7 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
                         <span class="font-medium text-ink-strong">{{ item.title }}</span>
                       </span>
                       <span class="mt-0.5 block text-xs text-ink-muted">
-                        {{ item.course.name }} · {{ item.classGroup.name }} · vence {{ dueLabel(item) }}
+                        {{ item.course.name }} · {{ item.classGroup.name }} · {{ t('week.due', { date: dueLabel(item) }) }}
                       </span>
                     </span>
                     @if (item.requireSubmission) {
@@ -462,10 +453,10 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
                         class="flex-[0_1_220px]"
                         [value]="item.submitted"
                         [max]="item.expected"
-                        [label]="item.submitted + '/' + item.expected + ' entregaron'"
+                        [label]="t('week.handedIn', { submitted: item.submitted, expected: item.expected })"
                       />
                     } @else {
-                      <span uiBadge tone="neutral">Sin entrega en línea</span>
+                      <span uiBadge tone="neutral">{{ t('week.notOnline') }}</span>
                     }
                   </a>
                 </li>
@@ -477,18 +468,18 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
 
       <section uiCard bleed class="min-w-0 flex-[1_1_340px]" aria-labelledby="attention-title">
         <div uiCardBody>
-          <h2 id="attention-title" class="text-base font-semibold text-ink-strong">Necesitan atención</h2>
+          <h2 id="attention-title" class="text-base font-semibold text-ink-strong">{{ t('attention.title') }}</h2>
           @if (attention.isLoading()) {
             <div class="flex justify-center py-8"><span uiSpinner></span></div>
           } @else if (attention.error()) {
             <div uiAlert tone="danger" role="alert" class="mt-2">
-              <span>No se pudo cargar el seguimiento.</span>
-              <button uiButton variant="ghost" size="sm" type="button" (click)="attention.reload()">Reintentar</button>
+              <span>{{ t('attention.loadFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" class="whitespace-nowrap" type="button" (click)="attention.reload()">{{ t('retry') }}</button>
             </div>
           } @else if (attentionStudents().length === 0) {
             <lib-empty-state
-              title="Nadie en riesgo"
-              description="Aquí aparecen estudiantes con notas bajo la mínima, ausencias o tardanzas frecuentes."
+              [title]="t('attention.emptyTitle')"
+              [description]="t('attention.emptyText')"
               icon="smile"
               color="success"
             />
@@ -517,22 +508,29 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
             </ul>
             @if ((attention.value()?.totalStudents ?? 0) > attentionStudents().length) {
               <p class="mt-2 text-xs text-ink-muted">
-                y {{ (attention.value()?.totalStudents ?? 0) - attentionStudents().length }} más
+                {{ t('attention.more', { count: (attention.value()?.totalStudents ?? 0) - attentionStudents().length }) }}
               </p>
             }
           }
         </div>
       </section>
-      @if (lowScores().length) {
+      @if (lowScores().length || lowScoresFailed()) {
         <section uiCard bleed class="min-w-0 flex-[1_1_340px]" aria-labelledby="low-scores-title">
           <div uiCardBody>
-            <h2 id="low-scores-title" class="text-base font-semibold text-ink-strong">Notas bajo la nota mínima en tu grupo</h2>
-            <ul class="mt-3 flex flex-col gap-2" aria-labelledby="low-scores-title">
-              @for (alert of lowScores(); track alert.id) {
-                <li class="text-sm text-ink">{{ alert.message }}</li>
-              }
-            </ul>
-            <a routerLink="/notifications" class="link link-primary mt-3 inline-block text-sm">Ver notificaciones</a>
+            <h2 id="low-scores-title" class="text-base font-semibold text-ink-strong">{{ t('alerts.title') }}</h2>
+            @if (lowScoresFailed()) {
+              <div uiAlert tone="danger" role="alert" class="mt-2">
+                <span>{{ t('alerts.loadFailed') }}</span>
+                <button uiButton variant="ghost" size="sm" class="whitespace-nowrap" type="button" (click)="lowScoreAlerts.reload()">{{ t('retry') }}</button>
+              </div>
+            } @else {
+              <ul class="mt-3 flex flex-col gap-2" aria-labelledby="low-scores-title">
+                @for (alert of lowScores(); track alert.id) {
+                  <li class="text-sm text-ink">{{ alert.message }}</li>
+                }
+              </ul>
+              <a routerLink="/notifications" class="link link-primary mt-3 inline-block text-sm">{{ t('alerts.viewAll') }}</a>
+            }
           </div>
         </section>
       }
@@ -542,12 +540,12 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
       <section uiCard class="min-w-0 flex-[999_1_560px]" aria-labelledby="distribution-title">
         <div uiCardBody>
           <h2 id="distribution-title" class="text-base font-semibold text-ink-strong">
-            Distribución de calificaciones
+            {{ t('distribution.title') }}
           </h2>
           <ui-chart-placeholder
             class="mt-2"
-            kind="Histograma"
-            description="Notas del curso elegido por rango en la escala de su plan de estudio, con líneas en aprobación y excelencia y comparación con el periodo anterior"
+            [kind]="t('distribution.kind')"
+            [description]="t('distribution.description')"
             source="student_grades / grade_metrics"
           />
         </div>
@@ -556,20 +554,20 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
       <section uiCard bleed class="min-w-0 flex-[1_1_340px]" aria-labelledby="family-title">
         <div uiCardBody>
           <div class="flex items-center justify-between">
-            <h2 id="family-title" class="text-base font-semibold text-ink-strong">Mensajes de acudientes</h2>
-            <a routerLink="/communication/direct" class="link link-primary text-sm">Ir a mensajes</a>
+            <h2 id="family-title" class="text-base font-semibold text-ink-strong">{{ t('family.title') }}</h2>
+            <a routerLink="/communication/direct" class="link link-primary text-sm">{{ t('family.viewAll') }}</a>
           </div>
           @if (attention.isLoading()) {
             <div class="flex justify-center py-8"><span uiSpinner></span></div>
           } @else if (attention.error()) {
             <div uiAlert tone="danger" role="alert" class="mt-2">
-              <span>No se pudieron cargar los mensajes.</span>
-              <button uiButton variant="ghost" size="sm" type="button" (click)="attention.reload()">Reintentar</button>
+              <span>{{ t('family.loadFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" class="whitespace-nowrap" type="button" (click)="attention.reload()">{{ t('retry') }}</button>
             </div>
           } @else if (familyThreads().length === 0) {
             <lib-empty-state
-              title="Sin mensajes por responder"
-              description="Los mensajes de acudientes que esperan tu respuesta aparecerán aquí."
+              [title]="t('family.emptyTitle')"
+              [description]="t('family.emptyText')"
               icon="message-circle-check"
             />
           } @else {
@@ -583,7 +581,7 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
                     <span
                       class="mt-1.5 size-2 shrink-0 rounded-full"
                       [class]="thread.unread ? 'bg-primary' : 'bg-transparent'"
-                      [attr.aria-label]="thread.unread ? 'Sin leer' : null"
+                      [attr.aria-label]="thread.unread ? t('family.unread') : null"
                       [attr.role]="thread.unread ? 'img' : null"
                     ></span>
                     <span class="min-w-0 flex-1">
@@ -591,7 +589,7 @@ const ASSIGNMENT_TYPES: Record<AssignmentType, { label: string; tone: BadgeTone 
                         <span class="font-medium text-ink-strong">{{ thread.senderName }}</span>
                         <span class="text-xs text-ink-muted">{{ thread.lastMessageAt | timeAgo }}</span>
                         @if (thread.stale) {
-                          <span uiBadge tone="warning" size="sm">Más de 48 h</span>
+                          <span uiBadge tone="warning" size="sm">{{ t('family.stale') }}</span>
                         }
                       </span>
                       <span class="block truncate text-xs text-ink-muted">{{ thread.title }}</span>
@@ -611,6 +609,9 @@ export default class TeacherHome {
   protected readonly formats = inject(Formats);
   #store = inject(Store);
   #modal = inject(Modal);
+  private readonly i18n = inject(I18n);
+  protected readonly t: TeacherHomeT = this.i18n.area(TEACHER_HOME_TEXTS);
+  readonly #attendanceT = this.i18n.area(ATTENDANCE_TEXTS);
   protected palette = inject(CommandPalette);
 
   // ── HOM-001-S01 / S13: "Tu día" + scoped attendance KPI ───────────────────
@@ -625,6 +626,9 @@ export default class TeacherHome {
     if (!schoolId) return undefined;
     return { url: '/api/v1/home/teacher/summary', params: { schoolId } };
   });
+
+  /** The summary, or nothing while loading or failed (reading `value()` in an error state throws). */
+  protected readonly summaryData = computed(() => loaded(this.summary));
 
   /** When the day was last loaded and the latest clock tick, to move "now" between fetches. */
   #loadedAt = signal(Date.now());
@@ -669,17 +673,23 @@ export default class TeacherHome {
 
   public attentionStudents = computed(() => this.attention.value()?.students ?? []);
 
-  /** ASM-001-S08: unread alerts about the homeroom group's scores below the pass mark (BR-ASM-001.12). */
-  public lowScoreAlerts = httpResource<{ notifications: { id: string; message: string }[]; unread: number }>(() => ({
-    url: '/api/v1/notifications',
-    params: { type: 'LOW_GRADE_HOMEROOM', unread: 'true', take: '5' },
-  }));
-  public lowScores = computed(() => this.lowScoreAlerts.value()?.notifications ?? []);
+  /**
+   * ASM-001-S08: unread alerts about the homeroom group's scores below the pass mark (BR-ASM-001.12). The API writes
+   * them in the language on screen, so the language is read for a switch to ask again.
+   */
+  public lowScoreAlerts = httpResource<{ notifications: { id: string; message: string }[]; unread: number }>(() => {
+    this.i18n.language();
+    return { url: '/api/v1/notifications', params: { type: 'LOW_GRADE_HOMEROOM', unread: 'true', take: '5' } };
+  });
+  /** Stays on screen while it is asked again. */
+  readonly #alerts = keptValue(this.lowScoreAlerts, () => 'alerts');
+  public lowScores = computed(() => this.#alerts()?.notifications ?? []);
+  protected readonly lowScoresFailed = computed(() => !!this.lowScoreAlerts.error());
   public familyThreads = computed(() => this.attention.value()?.threads ?? []);
 
   public averageValue = computed(() => {
     if (this.summary.isLoading()) return '…';
-    const average = this.summary.value()?.average;
+    const average = this.summaryData()?.average;
     if (!average || average.value === null) return '—';
     return average.max !== null
       ? `${this.gradeText(average.value)} / ${this.gradeText(average.max)}`
@@ -687,25 +697,25 @@ export default class TeacherHome {
   });
 
   public averageHelper = computed(() => {
-    if (this.summary.error()) return 'No se pudo cargar';
-    const average = this.summary.value()?.average;
-    if (!average) return 'Sin periodo activo';
-    if (average.studentsBelowPass === null) return 'Escala de notas no configurada';
+    if (this.summary.error()) return this.t('loadFailed');
+    const average = this.summaryData()?.average;
+    if (!average) return this.t('stats.noPeriod');
+    if (average.studentsBelowPass === null) return this.t('stats.noScale');
     return average.studentsBelowPass === 0
-      ? 'Nadie bajo la nota mínima'
-      : `${plural(average.studentsBelowPass, 'estudiante', 'estudiantes')} bajo la nota mínima`;
+      ? this.t('stats.noneBelow')
+      : this.#count(average.studentsBelowPass, 'stats.oneBelow', 'stats.manyBelow');
   });
 
   public messagesValue = computed(() => {
     if (this.summary.isLoading()) return '…';
-    return String(this.summary.value()?.familyMessages.unanswered ?? '—');
+    return String(this.summaryData()?.familyMessages.unanswered ?? '—');
   });
 
   public messagesHelper = computed(() => {
-    if (this.summary.error()) return 'No se pudo cargar';
-    const messages = this.summary.value()?.familyMessages;
-    if (!messages || messages.unanswered === 0) return 'Nada por responder';
-    return messages.stale > 0 ? `Sin responder · ${messages.stale} desde hace más de 48 h` : 'Sin responder';
+    if (this.summary.error()) return this.t('loadFailed');
+    const messages = this.summaryData()?.familyMessages;
+    if (!messages || messages.unanswered === 0) return this.t('stats.nothingToAnswer');
+    return messages.stale > 0 ? this.t('stats.unansweredStale', { count: messages.stale }) : this.t('stats.unanswered');
   });
 
   private gradeText(value: number): string {
@@ -715,13 +725,19 @@ export default class TeacherHome {
   reasonLabel(reason: AttentionReason): string {
     switch (reason.kind) {
       case 'BELOW_PASS':
-        return `${reason.course?.name ?? 'Curso'} ${this.gradeText(reason.value)}`;
+        return this.t('attention.below', {
+          course: reason.course?.name ?? this.t('attention.course'),
+          value: this.gradeText(reason.value),
+        });
       case 'DROP':
-        return `Bajó ${this.gradeText(reason.value)} en ${reason.course?.name ?? 'un curso'}`;
+        return this.t('attention.drop', {
+          value: this.gradeText(reason.value),
+          course: reason.course?.name ?? this.t('attention.aCourse'),
+        });
       case 'ABSENCES':
-        return plural(reason.value, 'ausencia', 'ausencias');
+        return this.#count(reason.value, 'attention.oneAbsence', 'attention.manyAbsences');
       case 'LATE':
-        return plural(reason.value, 'tardanza', 'tardanzas');
+        return this.#count(reason.value, 'attention.oneLate', 'attention.manyLate');
     }
   }
 
@@ -761,38 +777,39 @@ export default class TeacherHome {
     const current = classes.find((c) => c.phase === 'now');
     const later = classes.filter((c) => c.phase === 'later');
     const lastEnd = classes.map((c) => c.slot.endTime).sort().pop() ?? '';
-    const finish: TuDiaRow = { time: formats.clock(lastEnd), title: 'Terminas por hoy', meta: 'No tienes más clases', location: '', isClass: false };
+    const finish: TuDiaRow = {
+      time: formats.clock(lastEnd),
+      title: this.t('day.finishTitle'),
+      meta: this.t('day.finishText'),
+      location: '',
+      isClass: false,
+    };
     const rowOf = (slot: TeacherSlot): TuDiaRow => ({
       time: formats.clock(slot.startTime),
-      at: atTime(formats, slot.startTime),
+      start: slot.startTime,
       title: classTitle(slot),
-      meta: [slot.blockLabel, slot.remote ? 'clase virtual' : slot.location].filter(Boolean).join(', '),
+      meta: this.#rowMeta(slot),
       location: slot.remote ? '' : slot.location,
       isClass: true,
     });
-    const afterSentence = (rows: TuDiaRow[]) => {
-      const first = rows[0];
-      if (!first?.isClass) return 'Después, terminas por hoy.';
-      return sentence(`Después, ${first.title} ${first.at}${first.location ? ` en ${first.location}` : ''}`);
-    };
-    const schedule = { label: 'Ver mi horario', route: '/teacher/schedule' };
+    const schedule = { label: this.t('day.viewSchedule'), route: '/teacher/schedule' };
 
     if (current) {
       const slot = current.slot;
       const rows = [...later.map((c) => rowOf(c.slot)), finish];
       return {
         live: true,
-        status: `En clase, termina ${inMinutes(toMinutes(slot.endTime) - now, slot.endTime, formats)}`,
+        status: this.#endsText(toMinutes(slot.endTime) - now, slot.endTime),
         title: slot.course.name,
-        meta: classMeta(slot, formats),
+        meta: this.#classMeta(slot),
         slot,
         remoteLink: slot.remote ? slot.remoteLink : '',
         canTakeAttendance: !slot.attendance,
-        taken: takenText(slot),
-        link: { label: 'Abrir la clase', route: ['/courses', slot.course.id] },
-        heading: 'Después',
+        taken: this.#takenText(slot),
+        link: { label: this.t('day.openClass'), route: ['/courses', slot.course.id] },
+        heading: this.t('day.later'),
         rows,
-        after: afterSentence(rows),
+        after: this.#afterSentence(rows),
       };
     }
 
@@ -802,17 +819,17 @@ export default class TeacherHome {
       const wait = toMinutes(slot.startTime) - now;
       return {
         live: false,
-        status: `Estás libre hasta ${theTime(formats, slot.startTime)}`,
+        status: this.t(byHour('day.freeUntil', slot.startTime), { time: formats.clock(slot.startTime) }),
         title: slot.course.name,
-        meta: `${classMeta(slot, formats)} Empieza en ${duration(wait)}.`,
+        meta: this.#startsText(this.#classMeta(slot), wait),
         slot,
         remoteLink: slot.remote ? slot.remoteLink : '',
         canTakeAttendance: false,
         taken: '',
-        link: { label: 'Ver la clase', route: ['/courses', slot.course.id] },
-        heading: 'Y luego',
+        link: { label: this.t('day.viewClass'), route: ['/courses', slot.course.id] },
+        heading: this.t('day.andThen'),
         rows,
-        after: afterSentence(rows),
+        after: this.#afterSentence(rows),
       };
     }
 
@@ -824,29 +841,104 @@ export default class TeacherHome {
           {
             time: formats.clock(next.slot.startTime),
             title: classTitle(next.slot),
-            meta: [next.slot.blockLabel, next.slot.remote ? 'clase virtual' : next.slot.location].filter(Boolean).join(', '),
+            meta: this.#rowMeta(next.slot),
             location: '',
             isClass: true,
           },
         ]
       : [];
+    const tomorrow = !!next && daysFrom(d.date, next.date) === 1;
+    const weekday = next ? formats.weekdayName(next.date) : '';
     return {
       live: false,
-      status: none ? 'Hoy no tienes clases' : 'Sin más clases hoy',
-      title: none ? 'Un día para ponerte al día' : 'Terminaste tus clases de hoy',
+      status: this.t(none ? 'day.noneStatus' : 'day.doneStatus'),
+      title: this.t(none ? 'day.noneTitle' : 'day.doneTitle'),
       meta: next
-        ? sentence(`Tu próxima clase es ${classTitle(next.slot)}, ${dayPhrase(d.date, next.date, formats)} ${atTime(formats, next.slot.startTime)}`)
-        : 'No tienes clases en los próximos 7 días.',
+        ? sentence(
+            this.t(byHour(tomorrow ? 'day.nextTomorrow' : 'day.nextOn', next.slot.startTime), {
+              class: classTitle(next.slot),
+              weekday,
+              time: formats.clock(next.slot.startTime),
+            }),
+          )
+        : this.t('day.noNext'),
       slot: null,
       remoteLink: '',
       canTakeAttendance: false,
       taken: '',
       link: schedule,
-      heading: next ? capitalize(dayPhrase(d.date, next.date, formats)) : '',
+      heading: !next ? '' : tomorrow ? this.t('day.tomorrow') : capitalize(this.t('day.onWeekday', { weekday })),
       rows: nextRow,
       after: '',
     };
   });
+
+  #count(n: number, one: Parameters<TeacherHomeT>[0], many: Parameters<TeacherHomeT>[0]): string {
+    return n === 1 ? this.t(one) : this.t(many, { count: n });
+  }
+
+  /** The API names a block "Bloque N" or "Recreo": written here in the language on screen. */
+  #blockName(label: string | null): string {
+    if (!label) return '';
+    const number = /^Bloque (\d+)$/.exec(label)?.[1];
+    if (number) return this.t('day.block', { number });
+    return label === 'Recreo' ? this.t('day.recess') : label;
+  }
+
+  #rowMeta(slot: { blockLabel: string | null; remote: boolean; location: string }): string {
+    return [this.#blockName(slot.blockLabel), slot.remote ? this.t('day.onlineClass') : slot.location]
+      .filter(Boolean)
+      .join(', ');
+  }
+
+  /** "Bloque 5, de 10:25 a 11:10. Aula 12, 32 estudiantes." */
+  #classMeta(slot: TeacherSlot): string {
+    const formats = this.formats.current();
+    const params = {
+      group: slot.classGroup.name,
+      block: this.#blockName(slot.blockLabel),
+      start: formats.clock(slot.startTime),
+      end: formats.clock(slot.endTime),
+    };
+    const when = sentence(this.t(slot.blockLabel ? 'day.metaBlock' : 'day.metaTime', params));
+    const where = [
+      slot.remote ? this.t('day.onlineClassStart') : slot.location,
+      slot.studentCount ? this.#count(slot.studentCount, 'day.oneStudent', 'day.manyStudents') : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    return where ? `${when} ${where}.` : when;
+  }
+
+  /** In minutes, or the clock time when the end is an hour or more away. */
+  #endsText(minutes: number, end: string): string {
+    if (minutes < 60) return this.#count(Math.max(1, minutes), 'day.endsInOne', 'day.endsInMany');
+    return this.t(byHour('day.endsAt', end), { time: this.formats.current().clock(end) });
+  }
+
+  #startsText(meta: string, wait: number): string {
+    const minutes = Math.max(1, wait);
+    if (minutes === 1) return this.t('day.startsInOne', { meta });
+    if (minutes < 60) return this.t('day.startsInMany', { meta, count: minutes });
+    const hours = Math.floor(minutes / 60);
+    return minutes % 60
+      ? this.t('day.startsInHoursMinutes', { meta, hours, minutes: minutes % 60 })
+      : this.t('day.startsInHours', { meta, hours });
+  }
+
+  /** One sentence about what follows, for phones, where the list is left out. */
+  #afterSentence(rows: TuDiaRow[]): string {
+    const first = rows[0];
+    if (!first?.isClass || !first.start) return this.t('day.thenDone');
+    const stem = byHour('day.thenAt', first.start);
+    const params = { class: first.title, time: first.time, location: first.location };
+    return sentence(this.t(first.location ? `${stem}In` : stem, params));
+  }
+
+  #takenText(slot: TeacherSlot): string {
+    const taken = slot.attendance;
+    return taken ? this.t('day.taken', { present: taken.presentOrLate, total: taken.total }) : '';
+  }
 
   /** FR-HOM-001.38: the school's blocks for today, the teacher's classes filled by state, the rest bare rail. */
   public trackBlocks = computed<DayTrackBlock[]>(() => {
@@ -855,7 +947,9 @@ export default class TeacherHome {
     if (!d || !classes.length) return [];
     return d.day.blocks.map((block): DayTrackBlock => {
       const mine = block.kind === 'class' ? classes.filter((c) => c.slot.blockLabel === block.label) : [];
-      if (!mine.length) return { start: block.start, end: block.end, kind: block.kind, label: block.label, status: 'free' };
+      if (!mine.length) {
+        return { start: block.start, end: block.end, kind: block.kind, label: this.#blockName(block.label), status: 'free' };
+      }
       const missed = mine.filter((c) => c.phase === 'past' && !c.slot.attendance).length;
       const status: DayTrackBlock['status'] = missed
         ? 'missed'
@@ -868,11 +962,11 @@ export default class TeacherHome {
         start: block.start,
         end: block.end,
         kind: 'class',
-        label: block.label,
+        label: this.#blockName(block.label),
         status,
         caption: [...new Set(mine.map((c) => c.slot.classGroup.name))].join(', '),
         missedCount: missed,
-        missedText: 'Sin tomar',
+        missedText: this.t('day.notTaken'),
       };
     });
   });
@@ -884,23 +978,24 @@ export default class TeacherHome {
   public daySummary = computed(() => {
     if (!this.#day()) return '';
     const classes = this.#classes();
-    if (!classes.length) return 'Hoy no hay clases en tu horario.';
+    if (!classes.length) return this.t('day.emptySchedule');
     const ended = classes.filter((c) => c.phase === 'past').length;
     const left = classes.filter((c) => c.phase === 'later').length;
     const index = classes.findIndex((c) => c.phase === 'now') + 1;
-    const parts = [`${plural(classes.length, 'clase', 'clases')} hoy.`];
-    if (ended) parts.push(`Diste ${ended}.`);
-    if (index) parts.push(index <= ORDINALS.length ? `Estás en la ${ORDINALS[index - 1]}.` : `Estás en la clase ${index}.`);
-    else if (left) parts.push(`Te ${left === 1 ? 'queda 1' : `quedan ${left}`}.`);
+    const parts = [this.#count(classes.length, 'day.oneClassToday', 'day.manyClassesToday')];
+    if (ended) parts.push(this.t('day.taught', { count: ended }));
+    if (index) {
+      const nth = ORDINALS[index - 1];
+      parts.push(nth ? this.t(`day.nth.${nth}`) : this.t('day.nthNumber', { number: index }));
+    } else if (left) parts.push(this.#count(left, 'day.oneLeft', 'day.manyLeft'));
     return parts.join(' ');
   });
 
   public greeting = computed(() => {
     const d = this.#day();
-    if (!d) return 'Hola';
+    if (!d) return this.t('hello');
     const hour = Number(d.time.slice(0, 2));
-    const salutation = hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches';
-    return `${salutation}, ${d.firstName}`;
+    return this.t(hour < 12 ? 'morning' : hour < 19 ? 'afternoon' : 'evening', { name: d.firstName });
   });
 
   /** "Lunes 7 de diciembre, Periodo 2" */
@@ -916,65 +1011,73 @@ export default class TeacherHome {
 
   public attendanceValue = computed(() => {
     if (this.summary.isLoading()) return '…';
-    const rate = this.summary.value()?.attendance.rate;
+    const rate = this.summaryData()?.attendance.rate;
     return rate === null || rate === undefined ? '—' : this.formats.current().percent(rate, { maxFractionDigits: 0 });
   });
 
   public attendanceHelper = computed(() => {
-    if (this.summary.error()) return 'No se pudo cargar';
-    const lowest = this.summary.value()?.attendance.lowestGroup;
-    return lowest ? `Esta semana · ${lowest.name} es el más bajo (${this.formats.current().percent(lowest.rate, { maxFractionDigits: 0 })})` : 'Esta semana';
+    if (this.summary.error()) return this.t('loadFailed');
+    const lowest = this.summaryData()?.attendance.lowestGroup;
+    if (!lowest) return this.t('stats.thisWeek');
+    const rate = this.formats.current().percent(lowest.rate, { maxFractionDigits: 0 });
+    return this.t('stats.lowest', { group: lowest.name, rate });
   });
 
   public periodCloseTitle = computed(() => {
-    const close = this.summary.value()?.periodClose;
+    const close = this.summaryData()?.periodClose;
     if (!close) return '';
-    if (close.daysLeft === 0) return `Hoy cierra el ${close.name}`;
-    return `Cierre del ${close.name} en ${close.daysLeft} ${close.daysLeft === 1 ? 'día' : 'días'}`;
+    const period = close.name;
+    if (close.daysLeft === 0) return this.t('close.today', { period });
+    return this.t(close.daysLeft === 1 ? 'close.inOne' : 'close.inMany', { period, count: close.daysLeft });
   });
+
+  protected missingGrades(grades: NonNullable<TeacherSummary['grades']>): string {
+    const { coursesWithEmptyCells: missing, totalCourses: total } = grades;
+    if (missing <= 0) return this.t('close.noneMissing');
+    const key = total === 1 ? 'close.onlyMissing' : missing === 1 ? 'close.oneMissing' : 'close.manyMissing';
+    return this.t(key, { missing, total });
+  }
 
   public toReviewValue = computed(() => {
     if (this.summary.isLoading()) return '…';
-    return String(this.summary.value()?.toReview.submissions ?? '—');
+    return String(this.summaryData()?.toReview.submissions ?? '—');
   });
 
   public toReviewHelper = computed(() => {
-    if (this.summary.error()) return 'No se pudo cargar';
-    const review = this.summary.value()?.toReview;
-    if (!review || review.submissions === 0) return 'Nada por revisar';
-    const parts = [review.assignments === 1 ? 'De 1 asignación' : `De ${review.assignments} asignaciones`];
+    if (this.summary.error()) return this.t('loadFailed');
+    const review = this.summaryData()?.toReview;
+    if (!review || review.submissions === 0) return this.t('stats.nothingToReview');
+    const parts = [this.#count(review.assignments, 'stats.fromOneAssignment', 'stats.fromManyAssignments')];
     if (review.oldestSubmittedAt) {
       const days = Math.floor((Date.now() - new Date(review.oldestSubmittedAt).getTime()) / 86_400_000);
-      parts.push(
-        days <= 0 ? 'la más antigua es de hoy' : `la más antigua ${this.formats.current().ago(review.oldestSubmittedAt)}`,
-      );
+      const when = this.formats.current().ago(review.oldestSubmittedAt);
+      parts.push(days <= 0 ? this.t('stats.oldestToday') : this.t('stats.oldest', { when }));
     }
     return parts.join(' · ');
   });
 
   /** FR-HOM-001.8 rows with a non-zero count, each linking to where it is resolved. */
   public pendingRows = computed<PendingRow[]>(() => {
-    const summary = this.summary.value();
+    const summary = this.summaryData();
     if (!summary) return [];
     const rows: PendingRow[] = [];
     const { toReview, grades, quizzes } = summary;
     if (toReview.submissions > 0) {
+      const top = toReview.top;
       rows.push({
         icon: 'clipboard-check',
         iconClass: 'bg-warning/15 text-warning',
-        title: `Revisar ${plural(toReview.submissions, 'entrega', 'entregas')}`,
-        detail: toReview.top
-          ? `${toReview.top.title} (${toReview.top.courseName}) · ${toReview.top.count} por revisar`
-          : '',
-        link: toReview.top ? ['/assignments', toReview.top.assignmentId] : '/assignments',
+        title: this.#count(toReview.submissions, 'pending.reviewOne', 'pending.reviewMany'),
+        detail: top ? this.t('pending.reviewDetail', { title: top.title, course: top.courseName, count: top.count }) : '',
+        link: top ? ['/assignments', top.assignmentId] : '/assignments',
       });
     }
     if (grades && grades.emptyCells > 0) {
       rows.push({
         icon: 'notebook-pen',
         iconClass: 'bg-error/15 text-error',
-        title: `Completar notas en ${plural(grades.coursesWithEmptyCells, 'curso', 'cursos')}`,
-        detail: `${plural(grades.emptyCells, 'casilla vacía', 'casillas vacías')} en el periodo`,
+        title: this.#count(grades.coursesWithEmptyCells, 'pending.gradesOne', 'pending.gradesMany'),
+        detail: this.#count(grades.emptyCells, 'pending.emptyCellsOne', 'pending.emptyCellsMany'),
         link: grades.topCourseId ? ['/courses', grades.topCourseId] : '/courses',
       });
     }
@@ -982,8 +1085,8 @@ export default class TeacherHome {
       rows.push({
         icon: 'message-circle-warning',
         iconClass: 'bg-info/15 text-info',
-        title: `Responder ${plural(summary.familyMessages.unanswered, 'mensaje', 'mensajes')}`,
-        detail: 'De acudientes',
+        title: this.#count(summary.familyMessages.unanswered, 'pending.answerOne', 'pending.answerMany'),
+        detail: this.t('pending.fromGuardians'),
         link: '/communication/direct',
       });
     }
@@ -991,8 +1094,8 @@ export default class TeacherHome {
       rows.push({
         icon: 'send',
         iconClass: 'bg-action-subtle text-primary',
-        title: `Publicar ${plural(grades.unpublished, 'calificación', 'calificaciones')}`,
-        detail: `En ${plural(grades.coursesWithUnpublished, 'curso', 'cursos')}`,
+        title: this.#count(grades.unpublished, 'pending.publishOne', 'pending.publishMany'),
+        detail: this.#count(grades.coursesWithUnpublished, 'pending.inOneCourse', 'pending.inManyCourses'),
         link: grades.topCourseId ? ['/courses', grades.topCourseId] : '/courses',
       });
     }
@@ -1002,8 +1105,8 @@ export default class TeacherHome {
       rows.push({
         icon: 'list-checks',
         iconClass: 'bg-warning/15 text-warning',
-        title: `Calificar ${plural(quizzes.answersToGrade, 'respuesta', 'respuestas')}`,
-        detail: `${top.title} (${top.courseName}) · ${top.count} por calificar`,
+        title: this.#count(quizzes.answersToGrade, 'pending.gradeOne', 'pending.gradeMany'),
+        detail: this.t('pending.gradeDetail', { title: top.title, course: top.courseName, count: top.count }),
         link: ['/quizzes', top.quizId, 'grade'],
       });
     }
@@ -1012,8 +1115,8 @@ export default class TeacherHome {
       rows.push({
         icon: 'calendar-clock',
         iconClass: 'bg-action-subtle text-primary',
-        title: `Programar ${plural(quizzes.unscheduled, 'quiz', 'quizzes')}`,
-        detail: 'Sin horario',
+        title: this.#count(quizzes.unscheduled, 'pending.scheduleOne', 'pending.scheduleMany'),
+        detail: this.t('pending.noSchedule'),
         link: only ? ['/quizzes', only] : '/quizzes',
         query: only ? { tab: 'schedule' } : { state: 'DRAFT' },
       });
@@ -1022,7 +1125,7 @@ export default class TeacherHome {
   });
 
   typeOf(item: TeacherWeekItem) {
-    return ASSIGNMENT_TYPES[item.type] ?? ASSIGNMENT_TYPES.NEW;
+    return assignmentTypeOf(item, this.i18n.language());
   }
 
   dueLabel(item: TeacherWeekItem): string {
@@ -1035,7 +1138,7 @@ export default class TeacherHome {
     if (!today) return;
     this.#modal
       .open(AttendanceForm, {
-        title: 'Nueva asistencia',
+        title: () => this.#attendanceT('form.newTitle'),
         size: 'large',
         data: {
           courseId: slot.course.id,
@@ -1051,10 +1154,6 @@ export default class TeacherHome {
   }
 }
 
-function plural(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** Where a class stands at `now` (minutes): not started, in progress, or over. */
@@ -1063,36 +1162,12 @@ function phaseOf(slot: { startTime: string; endTime: string }, now: number): 'la
   return now < toMinutes(slot.endTime) ? 'now' : 'past';
 }
 
-/** "20 minutos", "1 h 5 min". */
-function duration(minutes: number) {
-  const m = Math.max(1, minutes);
-  if (m < 60) return plural(m, 'minuto', 'minutos');
-  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
-}
-
-/** "en 20 minutos", or the clock time when it is far off. */
-function inMinutes(minutes: number, end: string, formats: LanguageFormats) {
-  return minutes < 60 ? `en ${duration(minutes)}` : atTime(formats, end);
-}
-
 /** "Matemáticas, 8.° A": a class named in a list or a sentence. */
 const classTitle = (slot: { course: { name: string }; classGroup: { name: string } }) => `${slot.course.name}, ${slot.classGroup.name}`;
 
-/** "Bloque 5, de 10:25 a 11:10. Aula 12, 32 estudiantes." */
-function classMeta(slot: TeacherSlot, formats: LanguageFormats) {
-  const time = `de ${formats.clock(slot.startTime)} a ${formats.clock(slot.endTime)}`;
-  const when = sentence(`${slot.classGroup.name}. ${slot.blockLabel ? `${slot.blockLabel}, ${time}` : capitalize(time)}`);
-  const where = [slot.remote ? 'Clase virtual' : slot.location, slot.studentCount ? plural(slot.studentCount, 'estudiante', 'estudiantes') : '']
-    .filter(Boolean)
-    .join(', ');
-  return where ? `${when} ${where}.` : when;
-}
+/** Spanish says "a la 1:00" and "a las 2:00": the key for the hour, `<stem>One` or `<stem>Many`. */
+const byHour = <K extends string>(stem: K, time: string): `${K}One` | `${K}Many` =>
+  Number(time.slice(0, 2)) % 12 === 1 ? `${stem}One` : `${stem}Many`;
 
-const takenText = (slot: TeacherSlot) =>
-  slot.attendance ? `Asistencia tomada, ${slot.attendance.presentOrLate} de ${slot.attendance.total}` : '';
-
-/** "mañana", or "el martes" for any other day. */
-function dayPhrase(today: string, date: string, formats: LanguageFormats) {
-  const days = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-  return days === 1 ? 'mañana' : `el ${formats.weekdayName(date)}`;
-}
+const daysFrom = (today: string, date: string) =>
+  Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);

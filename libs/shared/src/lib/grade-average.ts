@@ -1,3 +1,5 @@
+import type { FormatLanguage } from './formats';
+
 /**
  * The one course average of the product (ASM-001 BR .4, decided 2026-11-19): the API, the home
  * pages, the grade report and every UI compute it here.
@@ -68,3 +70,9 @@ export function meanOf(values: Iterable<number | null | undefined>): number | nu
   }
   return count ? sum / count : null;
 }
+
+/** What each status is called, on the gradebook and in its CSV (LOC-001-S15; S16 and S17 reuse it). */
+export const GRADE_STATUS_LABELS: Record<FormatLanguage, Record<GradeStatus, string>> = {
+  es: { AT_RISK: 'En riesgo', WATCH: 'Atención', ON_TRACK: 'Al día' },
+  en: { AT_RISK: 'At risk', WATCH: 'Watch', ON_TRACK: 'On track' },
+};

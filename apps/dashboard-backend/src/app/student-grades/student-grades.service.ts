@@ -3,7 +3,7 @@ import { apiError } from '@/auth/errors';
 import { courseAverage } from '@/shared';
 import { Prisma } from '@generated/prisma';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { cellChanged, recordRevisions, REASON_REQUIRED, validReason } from '../grades/grade-revisions';
+import { cellChanged, recordRevisions, validReason } from '../grades/grade-revisions';
 import { holdColumns } from '../grades/hold-columns';
 import { alertInBackground } from '../grades/homeroom-alerts';
 import { assertPeriodWritable } from '../periods/period-state';
@@ -145,6 +145,6 @@ const toScore = (score: number | { toNumber(): number } | null | undefined): num
 
 function requireReason(reason: string | undefined): string {
   const why = validReason(reason);
-  if (!why) throw new BadRequestException(REASON_REQUIRED);
+  if (!why) throw new BadRequestException(apiError('grades.reasonRequired'));
   return why;
 }

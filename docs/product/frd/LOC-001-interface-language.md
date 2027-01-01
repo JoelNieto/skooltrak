@@ -173,8 +173,8 @@ Each screen slice translates its screens **and** the API errors of the modules b
 | [LOC-001-S11](../slices/LOC-001-S11-onboarding.md) | Onboarding for families and students | .1 (part) .7 .9 | Done |
 | [LOC-001-S12](../slices/LOC-001-S12-messages.md) | Channels, direct messages and school inbox | .7 .9 · BR .4 .8 | Done |
 | [LOC-001-S13](../slices/LOC-001-S13-family-finances.md) | Family finances, checkout and receipt | .7 .9 .13 | Done |
-| [LOC-001-S14](../slices/LOC-001-S14-store-buyers.md) | Store for buyers | .7 .9 | In review |
-| LOC-001-S15 | Teacher: home, gradebook with CSV, attendance | .7 .9 .13 | Proposed |
+| [LOC-001-S14](../slices/LOC-001-S14-store-buyers.md) | Store for buyers | .7 .9 | Done |
+| [LOC-001-S15](../slices/LOC-001-S15-teacher-screens.md) | Teacher: home, gradebook with CSV, attendance | .7 .9 .13 | In review |
 | LOC-001-S16 | Teacher: course page, assignments, quizzes, files, groups | .7 .9 | Proposed |
 | LOC-001-S17 | Student records, forms and grade report | .7 .9 .13 | Proposed |
 | LOC-001-S18 | Teacher records and forms | .7 .9 | Proposed |

@@ -1,9 +1,10 @@
+import { apiError, errorText } from '@/auth/errors';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-export const STORAGE_UNAVAILABLE = 'El almacenamiento de archivos no está configurado';
+export const STORAGE_UNAVAILABLE = errorText('courses.storageUnavailable');
 /** BR-MOB-003.11: the guardian's link to the child's file is short-lived. */
 const URL_TTL_SECONDS = 15 * 60;
 
@@ -28,7 +29,7 @@ export class SubmissionFileStorage {
   }
 
   async downloadUrl(storageKey: string, fileName: string): Promise<string> {
-    if (!this.#client) throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
+    if (!this.#client) throw new ServiceUnavailableException(apiError('courses.storageUnavailable'));
     const safeName = fileName.replace(/["\r\n]/g, '');
     return getSignedUrl(
       this.#client,

@@ -3,7 +3,7 @@
  * `@/auth` so that it pulls in neither Prisma nor Better Auth.
  */
 export { apiError, errorText, translatedFields } from './api-error';
-export type { ErrorParams } from './api-error';
+export type { ErrorParam, ErrorParams } from './api-error';
 export type { ErrorKey } from './catalog';
 export { createValidationPipe, validationMessage } from './validation';
 export { requestLanguage } from './request-language';

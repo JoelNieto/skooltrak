@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import Auth from '../auth/auth';
+import { provideI18n } from '../core/i18n/i18n';
 import GroupSchedule from './group-schedule';
 
 const course = (id: string, name: string, code: string, teacherId: string, first: string) => ({
@@ -55,6 +56,7 @@ describe('GroupSchedule', () => {
       imports: [GroupSchedule],
       providers: [
         provideRouter([]),
+        provideI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Auth, useValue: { hasPermission: () => canEdit } },

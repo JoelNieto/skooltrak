@@ -4,7 +4,7 @@
 |---|---|
 | **FRD** | [LOC-001](../frd/LOC-001-interface-language.md) |
 | **Implements** | FR-LOC-001.7, .9 · BR-LOC-001.7, .8, .10, .11 |
-| **Status** | In progress |
+| **Status** | Done |
 | **Estimate** | 14 days, in four parts: course page and course list; assignments, quiz leftovers and files; groups and habits; the group's schedule |
 
 ## User-visible outcome
@@ -76,13 +76,14 @@ Then the build or the unit tests fail
 - A list that can't be loaded says so and offers to try again. The homeroom sections of the course list disappeared instead.
 - Failed requests show plain words.
 - Missing accents ("Ponderación", "Título", "Formulario inválido"), "Plan de estudio" everywhere, *tú* instead of *usted* in habits, and tab titles that name the screen.
+- The schedule: a clash the server refuses names the times in the reader’s clock format ("12:30 p. m."), a count of one reads "1 clase" and "1 día", and a failed save shows plain words.
 
 ## Out of scope for this slice
 - Student records and the grade report (S17); teacher records (S18); the administrator's course pages (S19), except the filters they share.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Spanish reads as before, except the changes above
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
+- [x] Acceptance criteria pass
+- [x] Spanish reads as before, except the changes above
+- [x] Every screen looked at in both languages, at 390 px and desktop width
 - [ ] English text reviewed in the PR against the glossary (FRD §7) and the words above
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] FRD slice table + `capabilities.md` updated

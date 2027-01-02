@@ -1,4 +1,4 @@
-import { Button, Confirmation, courseColorVar, Icon, Spinner, Toast, UiCheckbox, Formats } from '#/ui';
+import { Alert, Button, Confirmation, courseColorVar, Icon, Spinner, Toast, UiCheckbox, Formats } from '#/ui';
 import { resolveCourseColor } from '@/shared';
 import { HttpClient, httpResource } from '@angular/common/http';
 import {
@@ -15,8 +15,11 @@ import {
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import Auth from '../auth/auth';
+import { apiErrorMessage } from '../core/api-error-message';
+import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
 import { isValidId } from '../core/validators';
-import GroupScheduleForm, { errorMessage, GroupSlotRef, ScheduleFormResult } from './group-schedule-form';
+import GroupScheduleForm, { GroupSlotRef, ScheduleFormResult } from './group-schedule-form';
 import {
   courseCode,
   GroupCourse,
@@ -49,7 +52,9 @@ import {
   WeekdayKey,
 } from './schedule-grid';
 import { COMPACT_BLOCK_PX, SlotBlockText } from './slot-block-text';
-import { clockRange, sentence } from '../core/formatting';
+import { clockRange, sentence, todayWord } from '../core/formatting';
+import { SCHEDULE_TEXTS } from '../schedule/i18n/schedule.texts';
+import { GROUPS_TEXTS } from './i18n/groups.texts';
 
 /** 1.6 px per minute: one hour is 96 px, a 45-minute class 72 px. */
 const PX_PER_MINUTE = 1.6;
@@ -73,7 +78,8 @@ interface DragState {
 }
 
 interface UndoToast {
-  text: string;
+  /** Read as it is shown, so it follows the language on screen. */
+  text: () => string;
   undo: () => void;
 }
 
@@ -93,17 +99,21 @@ interface DrawerState {
 @Component({
   selector: 'app-group-schedule',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Spinner, Button, Icon, RouterLink, UiCheckbox, GroupScheduleForm, SlotBlockText],
+  imports: [Alert, Spinner, Button, Icon, RouterLink, UiCheckbox, GroupScheduleForm, SlotBlockText],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-col gap-0.5">
-          <h2 class="font-display text-xl font-medium text-ink-strong">Horario semanal</h2>
-          <p class="text-sm text-ink-muted">Plantilla que se repite cada semana del año escolar.</p>
+          <h2 class="font-display text-xl font-medium text-ink-strong">{{ t('schedule.title') }}</h2>
+          <p class="text-sm text-ink-muted">{{ t('schedule.subtitle') }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-3 print:hidden">
           @if (canEdit()) {
-            <div class="inline-flex gap-1 rounded-full bg-surface-2 p-1" role="group" aria-label="Modo">
+            <div
+              class="inline-flex gap-1 rounded-full bg-surface-2 p-1"
+              role="group"
+              [attr.aria-label]="t('schedule.mode')"
+            >
               @for (opt of modes; track opt.key) {
                 @let on = mode() === opt.key;
                 <button
@@ -113,22 +123,22 @@ interface DrawerState {
                   [attr.aria-pressed]="on"
                   (click)="setMode(opt.key)"
                 >
-                  {{ opt.label }}
+                  {{ t(opt.label) }}
                 </button>
               }
             </div>
           }
           <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink">
             <input type="checkbox" uiCheckbox [checked]="showWeekend()" (change)="showWeekend.set(!showWeekend())" />
-            Sábado y domingo
+            {{ t('schedule.weekend') }}
           </label>
-          <button uiButton type="button" iconOnly aria-label="Imprimir horario" (click)="print()">
+          <button uiButton type="button" iconOnly [attr.aria-label]="words('print')" (click)="print()">
             <ui-icon name="printer" class="text-lg" />
           </button>
-          @if (isEdit()) {
+          @if (isEdit() && !loadFailed()) {
             <button uiButton variant="primary" type="button" (click)="openAdd()">
               <ui-icon name="plus" class="text-lg" />
-              Agregar clase
+              {{ t('schedule.add') }}
             </button>
           }
         </div>
@@ -138,25 +148,42 @@ interface DrawerState {
         <div role="alert" class="flex items-center gap-3 rounded-2xl bg-error/10 px-4 py-3 text-sm text-ink">
           <ui-icon name="circle-x" class="shrink-0 text-xl text-error" />
           <span
-            ><b class="font-semibold text-error">No se puede soltar aquí.</b> {{ dragClash() }} Suelta la clase en un
-            espacio libre o pulsa Esc para cancelar.</span
+            ><b class="font-semibold text-error">{{ t('schedule.cannotDrop') }}</b> {{ dragClash() }}
+            {{ t('schedule.dropHint') }}</span
           >
         </div>
       } @else if (isEdit() && slots().length) {
         <div class="flex items-center gap-3 rounded-2xl bg-action-subtle px-4 py-3 text-sm text-ink print:hidden">
           <ui-icon name="info" class="shrink-0 text-xl text-action" />
           <span>
-            <b class="font-semibold text-ink-strong">Modo edición.</b>
-            Arrastra una clase para moverla, estira su borde inferior para cambiar la duración o haz clic para ver sus
-            acciones. Cada cambio se guarda al soltar y se puede deshacer.
+            <b class="font-semibold text-ink-strong">{{ t('schedule.editMode') }}</b>
+            {{ t('schedule.editHint') }}
           </span>
+        </div>
+      }
+
+      @if (isEdit() && editorFailed()) {
+        <div uiAlert tone="danger" role="alert">
+          <span>{{ t('schedule.editorFailed') }}</span>
+          <button uiButton variant="ghost" size="sm" type="button" (click)="reloadEditor()">{{ t('retry') }}</button>
+        </div>
+      }
+      @if (schedulesResource.error() && slots().length) {
+        <div uiAlert tone="danger" role="alert">
+          <span>{{ t('schedule.loadFailed') }}</span>
+          <button uiButton variant="ghost" size="sm" type="button" (click)="reload()">{{ t('retry') }}</button>
         </div>
       }
 
       @if (schedulesResource.isLoading() && !schedulesResource.hasValue()) {
         <div class="flex items-center gap-2 text-sm text-ink-muted">
           <span uiSpinner size="sm"></span>
-          Cargando horario...
+          {{ t('schedule.loading') }}
+        </div>
+      } @else if (loadFailed()) {
+        <div uiAlert tone="danger" role="alert">
+          <span>{{ t('schedule.loadFailed') }}</span>
+          <button uiButton variant="ghost" size="sm" type="button" (click)="reload()">{{ t('retry') }}</button>
         </div>
       } @else if (!slots().length) {
         <div
@@ -164,24 +191,24 @@ interface DrawerState {
         >
           <ui-icon name="calendar-days" class="text-4xl text-ink-muted" />
           <h3 class="font-display text-xl font-medium text-ink-strong">
-            Aún no hay horario para {{ groupName() || 'este grupo' }}
+            {{ t('schedule.emptyTitle', { group: groupName() || t('schedule.thisGroup') }) }}
           </h3>
           @if (canEdit()) {
             <p class="max-w-md text-ink-muted">
-              Agrega las clases una por una; puedes crear la misma clase en varios días a la vez.
+              {{ t('schedule.emptyEditor') }}
             </p>
             <button uiButton variant="primary" type="button" class="mt-2" (click)="startFirst()">
-              Agregar primera clase
+              {{ t('schedule.addFirst') }}
             </button>
           } @else {
-            <p class="max-w-md text-ink-muted">Cuando la escuela publique el horario lo verás aquí.</p>
+            <p class="max-w-md text-ink-muted">{{ t('schedule.emptyReader') }}</p>
           }
         </div>
       } @else {
         <div class="flex flex-wrap items-start gap-6">
           <!-- Week grid (tablet and desktop) -->
           <section
-            aria-label="Horario de la semana"
+            [attr.aria-label]="words('weekLabel')"
             class="hidden min-w-0 flex-[999_1_640px] overflow-x-auto rounded-2xl border border-line bg-surface-1 p-4 md:block"
           >
             <div [style.min-width.px]="visibleDays().length * 120 + 72">
@@ -203,7 +230,7 @@ interface DrawerState {
                       <button
                         type="button"
                         class="inline-flex size-8 items-center justify-center rounded-full text-action hover:bg-action-subtle"
-                        [attr.aria-label]="'Agregar clase el ' + day.name"
+                        [attr.aria-label]="t('schedule.addOn', { when: day.name })"
                         (click)="openAdd({ weekday: day.key })"
                       >
                         <ui-icon name="plus" class="text-base" />
@@ -256,11 +283,11 @@ interface DrawerState {
                           class="absolute inset-x-0.5 flex items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-dashed border-line-control bg-surface-1 text-[13px] font-semibold text-action hover:bg-action-subtle"
                           [style.top.px]="f.top"
                           [style.height.px]="f.height"
-                          [attr.aria-label]="'Agregar clase el ' + f.label"
+                          [attr.aria-label]="t('schedule.addOn', { when: f.label })"
                           (click)="openAdd({ weekday: day.key, startTime: f.startTime, endTime: f.endTime })"
                         >
                           <ui-icon name="plus" class="text-base" />
-                          Agregar
+                          {{ t('schedule.addHere') }}
                         </button>
                       }
                     }
@@ -306,9 +333,9 @@ interface DrawerState {
                             [height]="b.height"
                           >
                             @if (b.remote) {
-                              <span class="rounded-full bg-surface-1 px-1.5 text-[10px] font-semibold text-ink"
-                                >Remoto</span
-                              >
+                              <span class="rounded-full bg-surface-1 px-1.5 text-[10px] font-semibold text-ink">{{
+                                words('remote')
+                              }}</span>
                             } @else if (isEdit()) {
                               <ui-icon name="grip-vertical" class="text-sm text-ink-muted" />
                             }
@@ -364,7 +391,7 @@ interface DrawerState {
                         class="absolute -left-1 right-0 z-[2] h-0.5 bg-[var(--ui-new)]"
                         [style.top.px]="nowTop()"
                         role="img"
-                        [attr.aria-label]="'Ahora, ' + nowLabel()"
+                        [attr.aria-label]="words('nowAt', { time: nowLabel() })"
                       >
                         <span class="absolute -top-1 -left-0.5 size-2.5 rounded-full bg-[var(--ui-new)]"></span>
                       </div>
@@ -376,11 +403,11 @@ interface DrawerState {
           </section>
 
           <!-- One day at a time (phone) -->
-          <section aria-label="Horario del día" class="flex w-full flex-col gap-3 md:hidden">
+          <section [attr.aria-label]="words('dayScheduleLabel')" class="flex w-full flex-col gap-3 md:hidden">
             <div
               class="grid gap-1 rounded-full bg-surface-2 p-1"
               role="group"
-              aria-label="Día"
+              [attr.aria-label]="words('dayPicker')"
               [style.grid-template-columns]="'repeat(' + visibleDays().length + ', minmax(0, 1fr))'"
             >
               @for (day of visibleDays(); track day.key) {
@@ -399,9 +426,11 @@ interface DrawerState {
             </div>
             <div class="flex items-baseline justify-between px-1">
               <h3 class="font-display text-lg font-medium text-ink-strong">
-                {{ dayName(mobileDay()) }}{{ mobileDay() === today() ? ' · Hoy' : '' }}
+                {{ dayName(mobileDay()) }}{{ mobileDay() === today() ? ' · ' + todayWord() : '' }}
               </h3>
-              <span class="text-xs font-medium text-ink-muted">{{ mobileCount() }} clases</span>
+              <span class="text-xs font-medium text-ink-muted">{{
+                mobileCount() === 1 ? words('oneClass') : words('manyClasses', { count: mobileCount() })
+              }}</span>
             </div>
             @for (row of mobileRows(); track row.key) {
               @if (row.kind === 'break') {
@@ -437,7 +466,7 @@ interface DrawerState {
                       <span
                         class="shrink-0 rounded-full bg-[var(--ui-new)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ui-new-content)]"
                       >
-                        Ahora
+                        {{ words('now') }}
                       </span>
                     }
                   </button>
@@ -445,7 +474,7 @@ interface DrawerState {
               }
             } @empty {
               <p class="rounded-2xl border border-line bg-surface-1 p-6 text-center text-sm text-ink-muted">
-                Sin clases este día.
+                {{ words('noClasses') }}
               </p>
             }
           </section>
@@ -453,7 +482,7 @@ interface DrawerState {
           <aside class="flex min-w-0 flex-[1_1_300px] flex-col gap-4 print:hidden">
             @if (selected(); as sel) {
               <section
-                aria-label="Clase seleccionada"
+                [attr.aria-label]="words('selectedClass')"
                 class="flex flex-col gap-4 rounded-2xl border border-line bg-surface-1 p-6"
               >
                 <div class="flex flex-col gap-2">
@@ -481,7 +510,7 @@ interface DrawerState {
                         target="_blank"
                         rel="noopener"
                       >
-                        Remoto · abrir enlace
+                        {{ words('remoteOpen') }}
                       </a>
                     } @else {
                       {{ sel.where }}
@@ -491,9 +520,11 @@ interface DrawerState {
                 @if (isEdit()) {
                   <div class="flex flex-wrap gap-2">
                     <button uiButton variant="primary" size="sm" type="button" (click)="openEdit(sel.schedule)">
-                      Editar
+                      {{ t('schedule.edit') }}
                     </button>
-                    <button uiButton size="sm" type="button" (click)="duplicate(sel.schedule)">Duplicar</button>
+                    <button uiButton size="sm" type="button" (click)="duplicate(sel.schedule)">
+                      {{ t('schedule.duplicate') }}
+                    </button>
                     <button
                       uiButton
                       variant="ghost"
@@ -502,24 +533,24 @@ interface DrawerState {
                       class="text-error"
                       (click)="remove(sel.schedule)"
                     >
-                      Eliminar
+                      {{ t('schedule.remove') }}
                     </button>
                   </div>
                 } @else {
-                  <a uiButton size="sm" class="self-start" [routerLink]="['/courses', sel.schedule.courseId]"
-                    >Ir al curso</a
-                  >
+                  <a uiButton size="sm" class="self-start" [routerLink]="['/courses', sel.schedule.courseId]">{{
+                    words('goToCourse')
+                  }}</a>
                 }
               </section>
             }
 
             @if (isEdit()) {
               <section
-                aria-label="Revisión del horario"
+                [attr.aria-label]="t('schedule.reviewLabel')"
                 class="flex flex-col gap-3 rounded-2xl border border-line bg-surface-1 px-6 py-5"
               >
-                <h3 class="font-display text-lg font-medium text-ink-strong">Revisión</h3>
-                @for (item of review(); track item.text) {
+                <h3 class="font-display text-lg font-medium text-ink-strong">{{ t('schedule.review') }}</h3>
+                @for (item of review(); track item.key) {
                   <div class="flex gap-2.5 text-sm text-ink">
                     <ui-icon
                       [name]="item.ok ? 'check' : 'triangle-alert'"
@@ -539,11 +570,11 @@ interface DrawerState {
             }
 
             <section
-              aria-label="Horas por semana"
+              [attr.aria-label]="words('hoursPerWeek')"
               class="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface-1 px-6 py-5"
             >
               <div class="flex items-baseline justify-between gap-2">
-                <h3 class="font-display text-lg font-medium text-ink-strong">Horas por semana</h3>
+                <h3 class="font-display text-lg font-medium text-ink-strong">{{ words('hoursPerWeek') }}</h3>
                 <span class="text-xs font-medium whitespace-nowrap text-ink-muted">{{ totalHours() }}</span>
               </div>
               @for (row of load(); track row.id) {
@@ -571,7 +602,9 @@ interface DrawerState {
         [editingId]="d.editingId"
         [groupId]="id()!"
         [groupName]="groupName()"
-        [courses]="coursesResource.value()"
+        [courses]="courses()"
+        [coursesFailed]="editorFailed()"
+        (retry)="reloadEditor()"
         [groupSlots]="slotRefs()"
         [teacherBusy]="teacherBusy()"
         (closed)="drawer.set(null)"
@@ -580,19 +613,19 @@ interface DrawerState {
       />
     }
 
-    @if (undoToast(); as t) {
+    @if (undoToast(); as toast) {
       <div
         role="status"
         class="fixed bottom-7 left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3.5 rounded-full bg-ink-strong py-3 pr-3 pl-4.5 text-sm text-surface-1 shadow-xl"
       >
         <ui-icon name="check" class="shrink-0 text-lg text-success" />
-        <span class="truncate">{{ t.text }}</span>
+        <span class="truncate">{{ toast.text() }}</span>
         <button
           type="button"
           class="h-9 shrink-0 rounded-full bg-surface-1/15 px-3.5 text-sm font-semibold hover:bg-surface-1/25"
           (click)="runUndo()"
         >
-          Deshacer
+          {{ t('schedule.undo') }}
         </button>
       </div>
     }
@@ -601,6 +634,10 @@ interface DrawerState {
 export default class GroupSchedule {
   protected readonly compactPx = COMPACT_BLOCK_PX;
   protected readonly formats = inject(Formats);
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(GROUPS_TEXTS);
+  /** What the editor shares with the read-only schedules. */
+  protected readonly words = this.#i18n.area(SCHEDULE_TEXTS);
   readonly id = input<string>();
   readonly groupName = input('');
 
@@ -612,8 +649,8 @@ export default class GroupSchedule {
   protected readonly canEdit = computed(() => this.#auth.hasPermission('MANAGE_SCHEDULES'));
 
   protected readonly modes = [
-    { key: 'view' as const, label: 'Ver' },
-    { key: 'edit' as const, label: 'Editar' },
+    { key: 'view' as const, label: 'schedule.view' as const },
+    { key: 'edit' as const, label: 'schedule.edit' as const },
   ];
   protected readonly mode = signal<'view' | 'edit'>('view');
   protected readonly isEdit = computed(() => this.canEdit() && this.mode() === 'edit');
@@ -637,6 +674,7 @@ export default class GroupSchedule {
     () => (this.canEdit() && isValidId(this.id()) ? `/api/v1/courses/by-group/${this.id()}` : undefined),
     { defaultValue: [] },
   );
+  protected readonly courses = computed(() => loaded(this.coursesResource) ?? []);
 
   readonly teacherBusyResource = httpResource<TeacherBusySlot[]>(
     () =>
@@ -645,13 +683,19 @@ export default class GroupSchedule {
         : undefined,
     { defaultValue: [] },
   );
-  protected readonly teacherBusy = computed(() => this.teacherBusyResource.value() ?? []);
+  protected readonly teacherBusy = computed(() => loaded(this.teacherBusyResource) ?? []);
+  /** Without them the editor can't offer courses or warn of a teacher's clash. */
+  protected readonly editorFailed = computed(
+    () => !!this.coursesResource.error() || !!this.teacherBusyResource.error(),
+  );
 
   /** The server's slots, updated in place while a move is saved. */
   readonly slots = linkedSignal<Schedule[] | undefined, Schedule[]>({
-    source: () => this.schedulesResource.value(),
+    source: () => loaded(this.schedulesResource),
     computation: (source, previous) => source ?? previous?.value ?? [],
   });
+  /** Nothing to show because the request failed; with classes already on screen they stay. */
+  protected readonly loadFailed = computed(() => !!this.schedulesResource.error() && !this.slots().length);
   private readonly classes = computed(() => this.slots().filter((s) => !s.recess));
 
   protected readonly showWeekend = linkedSignal(() =>
@@ -704,12 +748,12 @@ export default class GroupSchedule {
       ...b,
       label:
         toMinutes(b.endTime) - toMinutes(b.startTime) >= 30 && toMinutes(b.startTime) >= 11 * 60
-          ? 'Almuerzo'
-          : 'Recreo',
+          ? this.words('lunch')
+          : this.words('recess'),
     }));
     const saved = this.slots()
       .filter((s) => s.recess)
-      .map((s) => ({ startTime: s.startTime, endTime: s.endTime, label: 'Recreo' }));
+      .map((s) => ({ startTime: s.startTime, endTime: s.endTime, label: this.words('recess') }));
     const unique = new Map([...inferred, ...saved].map((b) => [b.startTime, b]));
     return [...unique.values()].map((b) => ({
       ...b,
@@ -747,9 +791,14 @@ export default class GroupSchedule {
     return `color-mix(in oklab, ${courseColorVar(key)} ${amount}%, var(--ui-surface-1))`;
   }
 
+  private place(s: Schedule) {
+    return s.remote ? this.words('remote') : s.location || this.words('noLocation');
+  }
+  private teacher(course: Schedule['course'] | undefined) {
+    return teacherName(course?.teacher, this.words('noTeacher'));
+  }
   private where(s: Schedule) {
-    const place = s.remote ? 'Remoto' : s.location || 'Sin ubicación';
-    return `${place} · ${teacherName(s.course.teacher)}`;
+    return `${this.place(s)} · ${this.teacher(s.course)}`;
   }
 
   /** The group's classes as the form's and the drag's clash check reads them. */
@@ -807,7 +856,12 @@ export default class GroupSchedule {
       left,
       width,
       selected: this.selectedId() === s.id,
-      aria: `${name}, ${this.dayName(s.weekday)} ${this.clock(s.startTime)} a ${this.clock(s.endTime)}`,
+      aria: this.t('schedule.block', {
+        name,
+        day: this.dayName(s.weekday),
+        start: this.clock(s.startTime),
+        end: this.clock(s.endTime),
+      }),
       ...flags,
     };
   }
@@ -838,7 +892,11 @@ export default class GroupSchedule {
     const own = this.dragClashRef();
     if (own)
       return sentence(
-        `${this.groupName() || 'El grupo'} ya tiene ${own.label} el ${describeRange(this.formats.current(), own)}`,
+        this.t('schedule.hasClass', {
+          group: this.groupName() || this.t('schedule.theGroup'),
+          course: own.label,
+          when: describeRange(this.formats.current(), own),
+        }),
       );
     const teacherId = slot.course.teacherId;
     if (teacherId) {
@@ -848,7 +906,9 @@ export default class GroupSchedule {
       );
       if (busy) {
         const when = describeRange(this.formats.current(), busy);
-        return sentence(`${teacherName(slot.course.teacher)} está con ${busy.groupName} el ${when}`);
+        return sentence(
+          this.t('schedule.teacherWith', { teacher: this.teacher(slot.course), group: busy.groupName, when }),
+        );
       }
     }
     return null;
@@ -872,8 +932,8 @@ export default class GroupSchedule {
       clash,
       chip: clash
         ? own
-          ? `Choca con ${own.label}`
-          : 'El docente está con otro grupo'
+          ? this.t('schedule.clashesWith', { course: own.label })
+          : this.t('schedule.teacherElsewhere')
         : `${this.dayName(candidate.weekday)} · ${this.clock(candidate.startTime)} – ${this.clock(candidate.endTime)}`,
     };
   });
@@ -944,19 +1004,21 @@ export default class GroupSchedule {
     if (!d?.moved || !slot) return;
     this.suppressNextClick();
     if (clash) {
-      this.#toast.showWarning(`No se movió: ${clash}`);
+      this.#toast.showWarning(this.t('schedule.notMoved', { reason: clash }));
       return;
     }
     const next = { weekday: d.weekday, startTime: toTime(d.start), endTime: toTime(d.end) };
     if (next.weekday === slot.weekday && next.startTime === slot.startTime && next.endTime === slot.endTime) return;
     const before = { weekday: slot.weekday, startTime: slot.startTime, endTime: slot.endTime };
     const name = subjectName(slot.course);
-    const text =
-      d.kind === 'resize'
-        ? `${name}: ahora ${this.clock(next.startTime)} – ${this.clock(next.endTime)}`
-        : `${name} movida al ${weekdayName(this.formats.current(), next.weekday)}, ${this.clock(next.startTime)} – ${this.clock(next.endTime)}`;
+    const text = () => {
+      const times = { course: name, start: this.clock(next.startTime), end: this.clock(next.endTime) };
+      return d.kind === 'resize'
+        ? this.t('schedule.resized', times)
+        : this.t('schedule.moved', { ...times, day: weekdayName(this.formats.current(), next.weekday) });
+    };
     this.selectedId.set(slot.id);
-    void this.patchTimes(slot.id, next, text, () => this.patchTimes(slot.id, before, 'Cambio deshecho'));
+    void this.patchTimes(slot.id, next, text, () => this.patchTimes(slot.id, before, () => this.t('schedule.undone')));
   };
 
   private cancelDrag = () => {
@@ -989,17 +1051,17 @@ export default class GroupSchedule {
   private async patchTimes(
     id: string,
     times: { weekday: WeekdayKey; startTime: string; endTime: string },
-    text: string,
+    text: () => string,
     undo?: () => void,
   ) {
     this.slots.update((list) => list.map((s) => (s.id === id ? { ...s, ...times } : s)));
     try {
       await firstValueFrom(this.#http.patch('/api/v1/groups-schedules', { id, ...times }));
       if (undo) this.showUndo(text, undo);
-      else this.#toast.showSuccess(text);
+      else this.#toast.showSuccess(text());
       this.teacherBusyResource.reload();
     } catch (error) {
-      this.#toast.showError(errorMessage(error));
+      this.showFailure(error);
       this.schedulesResource.reload();
     }
   }
@@ -1029,19 +1091,24 @@ export default class GroupSchedule {
       code: courseCode(s.course),
       chip: this.color(s, 26),
       name: subjectName(s.course),
-      teacher: teacherName(s.course.teacher),
+      teacher: this.teacher(s.course),
       when: `${this.dayName(s.weekday)}, ${this.clock(s.startTime)} – ${this.clock(s.endTime)} (${formatDuration(minutes)})`,
-      where: s.remote ? 'Remoto' : s.location || 'Sin ubicación',
+      where: this.place(s),
     };
   });
 
   protected readonly review = computed(() => {
     const formats = this.formats.current();
-    const items: Array<{ ok: boolean; lead?: string; text: string }> = [];
+    const items: Array<{ key: string; ok: boolean; lead?: string; text: string }> = [];
     const pairs = clashingPairs(this.slotRefs());
-    if (!pairs.length) items.push({ ok: true, text: 'Sin choques entre clases del grupo' });
+    if (!pairs.length) items.push({ key: 'group', ok: true, text: this.t('schedule.noGroupClash') });
     for (const [a, b] of pairs.slice(0, 3)) {
-      items.push({ ok: false, lead: 'Choque:', text: `${a.label} y ${b.label}, ${describeRange(formats, a)}` });
+      items.push({
+        key: `group-${a.id}-${b.id}`,
+        ok: false,
+        lead: this.t('schedule.clashLead'),
+        text: this.t('schedule.pair', { first: a.label, second: b.label, when: describeRange(formats, a) }),
+      });
     }
     const teacherClashes = this.classes()
       .map((s) => {
@@ -1054,21 +1121,32 @@ export default class GroupSchedule {
         return busy ? { s, busy } : null;
       })
       .filter((x) => !!x);
-    if (!teacherClashes.length) items.push({ ok: true, text: 'Ningún docente está en dos grupos a la vez' });
+    // Without the other groups' classes there is nothing to say about the teachers.
+    if (!teacherClashes.length && !this.teacherBusyResource.error())
+      items.push({ key: 'teachers', ok: true, text: this.t('schedule.noTeacherClash') });
     for (const { s, busy } of teacherClashes.slice(0, 3)) {
       items.push({
+        key: `teacher-${s.id}`,
         ok: false,
-        lead: 'Docente:',
-        text: `${teacherName(s.course.teacher)} también está con ${busy.groupName} el ${describeRange(formats, s)}`,
+        lead: this.t('schedule.teacherLead'),
+        text: this.t('schedule.teacherAlso', {
+          teacher: this.teacher(s.course),
+          group: busy.groupName,
+          when: describeRange(formats, s),
+        }),
       });
     }
     const free = this.free();
     if (free.length) {
-      const more = free.length > 1 ? ` y ${free.length - 1} más` : '';
+      const when = describeRange(formats, free[0]);
       items.push({
+        key: 'free',
         ok: false,
-        lead: 'Pendiente:',
-        text: `${describeRange(formats, free[0])} sin clase asignada${more}`,
+        lead: this.t('schedule.pendingLead'),
+        text:
+          free.length > 1
+            ? this.t('schedule.freeMore', { when, count: free.length - 1 })
+            : this.t('schedule.free', { when }),
       });
     }
     return items;
@@ -1088,8 +1166,8 @@ export default class GroupSchedule {
       })
       .sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name));
   });
-  protected readonly totalHours = computed(
-    () => `${formatDuration(this.load().reduce((sum, r) => sum + r.minutes, 0))} en total`,
+  protected readonly totalHours = computed(() =>
+    this.words('total', { duration: formatDuration(this.load().reduce((sum, r) => sum + r.minutes, 0)) }),
   );
 
   // ---- phone list ---------------------------------------------------------------------------
@@ -1178,6 +1256,20 @@ export default class GroupSchedule {
     this.mode.set(mode);
   }
 
+  protected todayWord() {
+    return todayWord(this.formats.current());
+  }
+
+  /** The API's own reason (a clash, say), else ours. */
+  private showFailure(error: unknown) {
+    this.#toast.showError(apiErrorMessage(error, this.t('schedule.saveFailed')));
+  }
+
+  protected reloadEditor() {
+    this.coursesResource.reload();
+    this.teacherBusyResource.reload();
+  }
+
   protected print() {
     window.print();
   }
@@ -1228,30 +1320,38 @@ export default class GroupSchedule {
     this.drawer.set(null);
     this.reload();
     if (result.kind === 'added') {
-      this.showUndo(result.message, () => void this.deleteIds(result.ids, 'Clase quitada del horario'));
+      const { ids, partial } = result;
+      const text = () => {
+        if (ids.length > 1) return this.t('scheduleForm.addedDays', { count: ids.length });
+        return this.t(partial ? 'scheduleForm.addedDay' : 'scheduleForm.added');
+      };
+      this.showUndo(text, () => void this.deleteIds(ids, () => this.t('schedule.taken')));
     } else {
       const { id, before } = result;
       this.selectedId.set(id);
-      this.showUndo(result.message, async () => {
-        try {
-          await firstValueFrom(
-            this.#http.patch('/api/v1/groups-schedules', {
-              id,
-              weekday: before.weekday,
-              startTime: before.startTime,
-              endTime: before.endTime,
-              courseId: before.courseId,
-              location: before.location,
-              remote: before.remote,
-              remoteLink: before.remoteLink,
-            }),
-          );
-          this.#toast.showSuccess('Cambio deshecho');
-        } catch (error) {
-          this.#toast.showError(errorMessage(error));
-        }
-        this.reload();
-      });
+      this.showUndo(
+        () => this.t('scheduleForm.saved'),
+        async () => {
+          try {
+            await firstValueFrom(
+              this.#http.patch('/api/v1/groups-schedules', {
+                id,
+                weekday: before.weekday,
+                startTime: before.startTime,
+                endTime: before.endTime,
+                courseId: before.courseId,
+                location: before.location,
+                remote: before.remote,
+                remoteLink: before.remoteLink,
+              }),
+            );
+            this.#toast.showSuccess(this.t('schedule.undone'));
+          } catch (error) {
+            this.showFailure(error);
+          }
+          this.reload();
+        },
+      );
     }
   }
 
@@ -1265,9 +1365,11 @@ export default class GroupSchedule {
     const name = subjectName(s.course);
     this.#confirmation
       .confirm({
-        title: '¿Eliminar esta clase del horario?',
-        message: `${sentence(`${name}, ${describeRange(this.formats.current(), s)}`)} Solo se quita este bloque de la semana: el curso, sus tareas y calificaciones no cambian.`,
-        confirmText: 'Eliminar',
+        title: this.t('schedule.deleteTitle'),
+        message: this.t('schedule.deleteMessage', {
+          class: sentence(`${name}, ${describeRange(this.formats.current(), s)}`),
+        }),
+        confirmText: this.t('schedule.remove'),
       })
       .subscribe(async (ok) => {
         if (!ok) return;
@@ -1277,9 +1379,12 @@ export default class GroupSchedule {
           this.selectedId.set(null);
           this.slots.update((list) => list.filter((x) => x.id !== s.id));
           this.reload();
-          this.showUndo(`${name} eliminada del horario`, () => void this.restore(s));
+          this.showUndo(
+            () => this.t('schedule.deleted', { course: name }),
+            () => void this.restore(s),
+          );
         } catch (error) {
-          this.#toast.showError(errorMessage(error));
+          this.showFailure(error);
         }
       });
   }
@@ -1299,29 +1404,29 @@ export default class GroupSchedule {
         }),
       );
       this.selectedId.set(created.id);
-      this.#toast.showSuccess('Clase restaurada');
+      this.#toast.showSuccess(this.t('schedule.restored'));
     } catch (error) {
-      this.#toast.showError(errorMessage(error));
+      this.showFailure(error);
     }
     this.reload();
   }
 
-  private async deleteIds(ids: string[], text: string) {
+  private async deleteIds(ids: string[], text: () => string) {
     try {
       for (const id of ids) await firstValueFrom(this.#http.delete(`/api/v1/groups-schedules/${id}`));
-      this.#toast.showSuccess(text);
+      this.#toast.showSuccess(text());
     } catch (error) {
-      this.#toast.showError(errorMessage(error));
+      this.showFailure(error);
     }
     this.reload();
   }
 
-  private reload() {
+  protected reload() {
     this.schedulesResource.reload();
     this.teacherBusyResource.reload();
   }
 
-  private showUndo(text: string, undo: () => void) {
+  private showUndo(text: () => string, undo: () => void) {
     if (this.#undoTimer) clearTimeout(this.#undoTimer);
     this.undoToast.set({ text, undo });
     this.#undoTimer = setTimeout(() => this.undoToast.set(null), 8000);

@@ -244,7 +244,7 @@ describe('MySchedulePage', () => {
       '4 classes',
       'No location · Luis Herrera',
       'Online · No teacher',
-      'Break',
+      'Recess',
       'Lunch',
       'Selected class',
       'Online · open link',

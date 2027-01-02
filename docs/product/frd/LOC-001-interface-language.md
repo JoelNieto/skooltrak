@@ -175,7 +175,7 @@ Each screen slice translates its screens **and** the API errors of the modules b
 | [LOC-001-S13](../slices/LOC-001-S13-family-finances.md) | Family finances, checkout and receipt | .7 .9 .13 | Done |
 | [LOC-001-S14](../slices/LOC-001-S14-store-buyers.md) | Store for buyers | .7 .9 | Done |
 | [LOC-001-S15](../slices/LOC-001-S15-teacher-screens.md) | Teacher: home, gradebook with CSV, attendance | .7 .9 .13 | Done |
-| [LOC-001-S16](../slices/LOC-001-S16-courses-files-groups.md) | Teacher: course page, assignments, quizzes, files, groups | .7 .9 | In progress |
+| [LOC-001-S16](../slices/LOC-001-S16-courses-files-groups.md) | Teacher: course page, assignments, quizzes, files, groups | .7 .9 | Done |
 | LOC-001-S17 | Student records, forms and grade report | .7 .9 .13 | Proposed |
 | LOC-001-S18 | Teacher records and forms | .7 .9 | Proposed |
 | LOC-001-S19 | School admin: home, settings sections, imports, setup wizard | .7 .9 · BR .13 | Proposed |

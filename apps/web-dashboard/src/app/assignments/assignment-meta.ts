@@ -3,29 +3,21 @@ import { AssignmentType, WORK_ICONS, workType } from '../courses/course-work';
 import { LanguageFormats } from '@/shared';
 import { isoDayIn } from '../core/formatting';
 import type { AreaT } from '../core/i18n/i18n';
-import { assignmentsEs } from './i18n/assignments.es';
+import type { assignmentsEs } from './i18n/assignments.es';
 
 /** The assignments area's `t`: its `type.*` and `due.*` are the only words for the kinds of work and their dates. */
 type Words = AreaT<typeof assignmentsEs>;
 
 export type { AssignmentType };
 
-const option = (value: AssignmentType, icon: UiIconName, hint: string) => ({
-  value,
-  // The form is still in Spanish (LOC-001-S16 part 2).
-  label: value === 'NEW' ? 'Otra' : assignmentsEs.type[value],
-  icon,
-  hint,
-});
-
-/** Order and copy of the type picker in the assignment form. */
-export const ASSIGNMENT_TYPE_OPTIONS: { value: AssignmentType; label: string; icon: UiIconName; hint: string }[] = [
-  option('HOMEWORK', WORK_ICONS.HOMEWORK, 'Práctica para la casa'),
-  option('EXAM', WORK_ICONS.EXAM, 'Evaluación formal'),
-  option('QUIZ', 'list-checks', 'Evaluación corta'),
-  option('PROJECT', 'layers', 'Trabajo de varias semanas'),
-  option('PAPER', WORK_ICONS.PAPER, 'Ensayo o escrito'),
-  option('NEW', WORK_ICONS.NEW, 'Cualquier otra actividad'),
+/** Order and icons of the type picker in the assignment form; its words are the assignments area's. */
+export const ASSIGNMENT_TYPE_OPTIONS: { value: AssignmentType; icon: UiIconName }[] = [
+  { value: 'HOMEWORK', icon: WORK_ICONS.HOMEWORK },
+  { value: 'EXAM', icon: WORK_ICONS.EXAM },
+  { value: 'QUIZ', icon: 'list-checks' },
+  { value: 'PROJECT', icon: 'layers' },
+  { value: 'PAPER', icon: WORK_ICONS.PAPER },
+  { value: 'NEW', icon: WORK_ICONS.NEW },
 ];
 
 export function assignmentTypeInfo(

@@ -82,7 +82,7 @@ const file = (id: string, ownerId: string, shares: object[] = []) => ({
 const prisma: Row = {
   organization: authPrisma.organization,
   $transaction: async (all: Promise<unknown>[]) => Promise.all(all),
-  school: { count: async ({ where }: Row) => (where.id === 's-1' ? 1 : 0) },
+  school: { count: async ({ where }: Row) => (where.id === 's-1' ? 1 : 0), findFirst: async () => null },
   studyPlan: {
     findFirst: async ({ where }: Row) =>
       where.id === 'p-1' ? { id: 'p-1', name: '7', schoolId: 's-1', school: { organizationId: 'org-1' } } : null,
@@ -294,6 +294,30 @@ describe('courses in the reader’s language (LOC-001-S16)', () => {
     ['opening a file not shared', 'files/download-url', send('POST', { fileId: 'f-theirs' }), 403, ...FILE_DENIED],
     ['sharing a file one can only view', 'files/share', send('POST', share('f-view')), 403, ...EDIT_NEEDED],
     ['sharing with another course', 'files/share', send('POST', share('f-mine', 'C9')), 403, ...NOT_OURS],
+    [
+      'sharing with an unknown user',
+      'files/share',
+      send('POST', { ...share('f-mine', 'u-9'), targetType: 'USER' }),
+      403,
+      'No se encontró ese usuario en tu organización',
+      'That user wasn’t found in your organization',
+    ],
+    [
+      'sharing with an unknown school',
+      'files/share',
+      send('POST', { ...share('f-mine', 's-9'), targetType: 'SCHOOL' }),
+      403,
+      'No se encontró esa escuela en tu organización',
+      'That school wasn’t found in your organization',
+    ],
+    [
+      'sharing with an unknown group',
+      'files/share',
+      send('POST', { ...share('f-mine', 'g-9'), targetType: 'CLASS_GROUP' }),
+      403,
+      'No se encontró ese grupo en tu organización',
+      'That group wasn’t found in your organization',
+    ],
   ];
 
   it.each(refusals)('@FR-LOC-001.9 refuses %s', async (_name, path, init, status, es, en) => {

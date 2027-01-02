@@ -7,11 +7,11 @@ import { PrismaService } from '../prisma.service';
 import { normalizeKey } from './assignment-key';
 
 export const NOT_FOUND = errorText('work.assignmentNotFound');
-export const WRITE_DENIED = 'Solo puedes gestionar las asignaciones de tus propios cursos';
+export const WRITE_DENIED = errorText('work.assignmentWriteDenied');
 export const READ_DENIED = errorText('work.assignmentsDenied');
-export const MOVE_DENIED = 'No se puede mover una asignación a otro curso o escuela';
-export const GROUP_MISMATCH = 'El grupo no pertenece a la escuela del curso';
-export const TEACHER_MISMATCH = 'El docente no pertenece a la organización del curso';
+export const MOVE_DENIED = errorText('work.assignmentMoveDenied');
+export const GROUP_MISMATCH = errorText('work.assignmentGroupMismatch');
+export const TEACHER_MISMATCH = errorText('work.assignmentTeacherMismatch');
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
 
@@ -50,7 +50,7 @@ export class AssignmentAccessService {
   /** Throws 403 unless the caller may create, change or delete this course's assignments. */
   async assertCanWrite(user: AuthUserContext | undefined, courseId: string): Promise<CourseRef> {
     const course = await this.course(courseId);
-    if (!user?.userId || user.organizationId !== course.organizationId) throw new ForbiddenException(WRITE_DENIED);
+    if (!user?.userId || user.organizationId !== course.organizationId) throw new ForbiddenException(apiError('work.assignmentWriteDenied'));
     if (isAdmin(user)) return course;
     if (user.role?.toUpperCase() === 'TEACHER' && course.teacherId) {
       const teacher = await this.prisma.teacher.findFirst({
@@ -59,7 +59,7 @@ export class AssignmentAccessService {
       });
       if (teacher?.id === course.teacherId) return course;
     }
-    throw new ForbiddenException(WRITE_DENIED);
+    throw new ForbiddenException(apiError('work.assignmentWriteDenied'));
   }
 
   /** The class groups whose dates the caller may see in this course (403 when none). */
@@ -183,14 +183,14 @@ export class AssignmentAccessService {
       const found = await this.prisma.teacher.count({
         where: { id: input.teacherId, organizationId: course.organizationId },
       });
-      if (!found) throw new BadRequestException(TEACHER_MISMATCH);
+      if (!found) throw new BadRequestException(apiError('work.assignmentTeacherMismatch'));
     }
     const groupIds = [...new Set((input.groupDates ?? []).map((d) => d.classGroupId))];
     if (groupIds.length) {
       const found = await this.prisma.classGroup.count({
         where: { id: { in: groupIds }, organizationId: course.organizationId, schoolId: course.schoolId },
       });
-      if (found !== groupIds.length) throw new BadRequestException(GROUP_MISMATCH);
+      if (found !== groupIds.length) throw new BadRequestException(apiError('work.assignmentGroupMismatch'));
     }
   }
 

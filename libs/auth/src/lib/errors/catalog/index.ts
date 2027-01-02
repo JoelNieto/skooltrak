@@ -5,6 +5,7 @@ import { COMMON_ERRORS } from './common';
 import { COMMUNICATION_ERRORS } from './communication';
 import { COURSE_ERRORS } from './courses';
 import { FAMILY_ERRORS } from './family';
+import { FILE_ERRORS } from './files';
 import { FINANCE_ERRORS } from './finance';
 import { GRADE_ERRORS } from './grades';
 import { ONBOARDING_ERRORS } from './onboarding';
@@ -26,6 +27,7 @@ export const ERROR_CATALOG = {
   communication: COMMUNICATION_ERRORS,
   courses: COURSE_ERRORS,
   family: FAMILY_ERRORS,
+  files: FILE_ERRORS,
   finance: FINANCE_ERRORS,
   grades: GRADE_ERRORS,
   onboarding: ONBOARDING_ERRORS,

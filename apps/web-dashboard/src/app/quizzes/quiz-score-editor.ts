@@ -10,6 +10,7 @@ import type { GradeQuizAnswerInput, QuizGradedAnswer } from '@/api-client-dashbo
 import { isQuizAnswerPoints, QUIZ_LIMITS } from '@/shared';
 import { firstValueFrom } from 'rxjs';
 import { ShownError, shownError } from '../core/api-error-message';
+import { refusalText } from '../gradebook/refusal-text';
 import { I18n } from '../core/i18n/i18n';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 
@@ -171,7 +172,7 @@ export function scoreEditor({ max, reasonRequired }: { max: Signal<number>; reas
           }
         }
         if (code === 'QUIZ_REASON_REQUIRED') insisted.set(true);
-        failure.set({ key: 'score.failed', apiText: response.error?.message, language: i18n.language() });
+        failure.set({ key: 'score.failed', apiText: refusalText(response, ''), language: i18n.language() });
         return null;
       } finally {
         busy.set(false);

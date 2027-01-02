@@ -19,7 +19,7 @@ import { form, FormField, validate } from '@angular/forms/signals';
 import type { QuizExtensionInput, QuizResults } from '@/api-client-dashboard';
 import { QUIZ_LIMITS } from '@/shared';
 import { firstValueFrom } from 'rxjs';
-import { apiErrorMessage } from '../core/api-error-message';
+import { apiErrorMessage, ShownError, shownError } from '../core/api-error-message';
 import { sentence, wallClockIn } from '../core/formatting';
 import { I18n } from '../core/i18n/i18n';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
@@ -168,13 +168,18 @@ export class QuizExtensionDialog implements OnInit {
   readonly #http = inject(HttpClient);
   readonly #formats = inject(Formats);
   readonly #injector = inject(Injector);
-  protected readonly t = inject(I18n).area(QUIZZES_TEXTS);
+  readonly #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(QUIZZES_TEXTS);
   private readonly keep = viewChild<string, ElementRef<HTMLButtonElement>>('keep', { read: ElementRef });
   private readonly remove = viewChild<string, ElementRef<HTMLButtonElement>>('remove', { read: ElementRef });
   #destroyed = false;
 
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
+  readonly #failure = signal<ShownError<'extension.failed' | 'extension.removeFailed'> | null>(null);
+  protected readonly error = computed(() => {
+    const failure = this.#failure();
+    return failure ? shownError(failure, this.#i18n, this.t) : '';
+  });
   protected readonly asking = signal(false);
   readonly #tried = signal(false);
   protected readonly model = signal({ closesAt: '', minutes: '', reason: '' });
@@ -272,7 +277,7 @@ export class QuizExtensionDialog implements OnInit {
   }
 
   protected ask(asking: boolean): void {
-    this.error.set('');
+    this.#failure.set(null);
     this.asking.set(asking);
     afterNextRender(() => (asking ? this.keep() : this.remove())?.nativeElement.focus(), {
       injector: this.#injector,
@@ -318,14 +323,14 @@ export class QuizExtensionDialog implements OnInit {
     fallback: 'extension.failed' | 'extension.removeFailed',
   ): Promise<void> {
     this.busy.set(true);
-    this.error.set('');
+    this.#failure.set(null);
     try {
       const results = await request();
       this.data().done(results, message);
       // Closed meanwhile with the X: another dialog may be the open one now.
       if (!this.#destroyed) this.closeModal.emit(true);
     } catch (error) {
-      this.error.set(apiErrorMessage(error, this.t(fallback)));
+      this.#failure.set({ key: fallback, apiText: apiErrorMessage(error, ''), language: this.#i18n.language() });
       const { status, error: body } = error as HttpErrorResponse;
       // The student started or handed in meanwhile: the form goes on with how they are now.
       if (body?.code === 'QUIZ_EXTENSION_CHANGED' || (this.asking() && (status === 409 || status === 404))) {

@@ -4,9 +4,9 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import AssignmentDropzone, { UploadedFile } from './assignment-dropzone';
 import { fileSize } from '../core/formatting';
-import { apiErrorMessage } from '../core/api-error-message';
 import { I18n } from '../core/i18n/i18n';
 import { loaded } from '../core/loaded';
+import { refusalText } from '../gradebook/refusal-text';
 import { ASSIGNMENTS_TEXTS } from './i18n/assignments.texts';
 
 interface MySubmission {
@@ -143,6 +143,7 @@ export default class AssignmentSubmissionForm {
       return;
     }
 
+    if (this.isUploading()) return;
     const file = files[0].file;
     const mimeType = file.type || 'application/octet-stream';
 
@@ -185,8 +186,7 @@ export default class AssignmentSubmissionForm {
       this.selectedFiles.set([]);
       this.submissionResource.reload();
     } catch (error: unknown) {
-      console.error(error);
-      this.toast.showError(apiErrorMessage(error, this.t('submission.handInFailed')));
+      this.toast.showError(refusalText(error, this.t('submission.handInFailed')));
     } finally {
       this.isUploading.set(false);
     }
@@ -201,8 +201,7 @@ export default class AssignmentSubmissionForm {
         this.submissionResource.reload();
       })
       .catch((error) => {
-        console.error(error);
-        this.toast.showError(apiErrorMessage(error, this.t('submission.deleteFailed')));
+        this.toast.showError(refusalText(error, this.t('submission.deleteFailed')));
       })
       .finally(() => this.isDeleting.set(false));
   }
@@ -217,8 +216,7 @@ export default class AssignmentSubmissionForm {
         }
       })
       .catch((error) => {
-        console.error(error);
-        this.toast.showError(apiErrorMessage(error, this.t('submission.downloadFailed')));
+        this.toast.showError(refusalText(error, this.t('submission.downloadFailed')));
       })
       .finally(() => this.isDownloading.set(false));
   }

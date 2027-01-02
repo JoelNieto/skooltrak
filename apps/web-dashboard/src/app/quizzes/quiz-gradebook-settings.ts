@@ -15,6 +15,7 @@ import { RouterLink } from '@angular/router';
 import type { QuizDetail, QuizGradebook, QuizGradebookSettingsInput } from '@/api-client-dashboard';
 import { firstValueFrom } from 'rxjs';
 import { ShownError, shownError } from '../core/api-error-message';
+import { refusalText } from '../gradebook/refusal-text';
 import { I18n } from '../core/i18n/i18n';
 import { loadErrorText } from '../core/load-error-text';
 import { keptValue } from '../core/loaded';
@@ -245,7 +246,7 @@ export class QuizGradebookSettings {
       const response = error as HttpErrorResponse;
       this.#failure.set({
         key: 'gradebook.saveFailed',
-        apiText: response.error?.message,
+        apiText: refusalText(response, ''),
         language: this.#i18n.language(),
       });
       // A column made meanwhile: the card shows it.

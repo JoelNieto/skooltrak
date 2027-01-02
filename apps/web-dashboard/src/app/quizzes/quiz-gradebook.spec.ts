@@ -357,6 +357,18 @@ describe('A quiz’s scores to the gradebook @FR-ACA-004.18 @FR-ACA-004.19', () 
       expect(chosenOption('category')).toBe('Pruebas');
     });
 
+    it('says a server failure on saving in our own words', async () => {
+      await open();
+      await check();
+      await select('category', 'b1');
+      await click(button('Guardar configuración'));
+      await flush('PATCH', GRADEBOOK, { message: 'Internal server error' }, 500);
+      expect(q('[data-testid="quiz-grade-error"]').textContent).toContain(
+        'No se pudo guardar la configuración de la nota',
+      );
+      expect(text()).not.toContain('Internal server error');
+    });
+
     it('offers to try a failed reading again, and reads in English', async () => {
       await editor('/quizzes/q9?tab=schedule');
       await flush('GET', GRADEBOOK, { message: 'Se cayó' }, 500);

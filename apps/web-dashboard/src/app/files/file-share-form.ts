@@ -1,10 +1,14 @@
-import { Badge, Button, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
+import { Alert, Badge, Button, ModalFooter, Toast, UiField, UiInput, UiSelect } from '#/ui';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { afterRenderEffect, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { NonNullableFormBuilder } from '@angular/forms';
 import { form, FormField, required } from '@angular/forms/signals';
 import { forkJoin } from 'rxjs';
+import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
 import Store from '../core/store';
+import { refusalText } from '../gradebook/refusal-text';
+import { FILES_TEXTS } from './i18n/files.texts';
 
 type ShareTargets = {
   COURSE: { ids: string[]; labels: Record<string, string> };
@@ -22,27 +26,27 @@ interface FileShareFormData {
 
 @Component({
   selector: 'app-file-share-form',
-  imports: [Badge, UiField, UiInput, UiSelect, Button, FormField, ModalFooter],
+  imports: [Alert, Badge, UiField, UiInput, UiSelect, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <div class="flex flex-col gap-4">
-      <ui-field label="Compartir con" [field]="form.targetType">
+      <ui-field [label]="t('shareForm.with')" [field]="form.targetType">
         <select uiSelect id="targetType" [formField]="form.targetType">
-          <option value="COURSE">Curso</option>
-          <option value="CLASS_GROUP">Grupo</option>
-          <option value="SCHOOL">Escuela</option>
-          <option value="USER">Usuario</option>
+          <option value="COURSE">{{ t('shareForm.targets.COURSE') }}</option>
+          <option value="CLASS_GROUP">{{ t('shareForm.targets.CLASS_GROUP') }}</option>
+          <option value="SCHOOL">{{ t('shareForm.targets.SCHOOL') }}</option>
+          <option value="USER">{{ t('shareForm.targets.USER') }}</option>
         </select>
       </ui-field>
-      <ui-field label="IDs de destino">
+      <ui-field [label]="t('shareForm.ids')">
         @if (form.targetType().value() === 'COURSE') {
           <div class="flex flex-col sm:flex-row gap-2">
             <select uiSelect id="courseId" [formField]="form.courseId" class="sm:flex-1">
-              <option value="" disabled selected>Seleccionar curso</option>
-              @for (course of coursesResource.value(); track course.id) {
+              <option value="" disabled selected>{{ t('shareForm.chooseCourse') }}</option>
+              @for (course of courses(); track course.id) {
                 <option [value]="course.id">{{ course.name }}</option>
               }
             </select>
-            <button uiButton class="w-full sm:w-auto" type="button" (click)="addTarget()">Agregar</button>
+            <button uiButton class="w-full sm:w-auto" type="button" (click)="addTarget()">{{ t('shareForm.add') }}</button>
           </div>
         } @else {
           <div class="flex flex-col sm:flex-row gap-2">
@@ -52,9 +56,17 @@ interface FileShareFormData {
               type="text"
               class="sm:flex-1"
               [formField]="form.targetId"
-              placeholder="Pega un ID y agrega"
+              [placeholder]="t('shareForm.idPlaceholder')"
             />
-            <button uiButton class="w-full sm:w-auto" type="button" (click)="addTarget()">Agregar</button>
+            <button uiButton class="w-full sm:w-auto" type="button" (click)="addTarget()">{{ t('shareForm.add') }}</button>
+          </div>
+        }
+        @if (form.targetType().value() === 'COURSE' && coursesResource.error()) {
+          <div uiAlert tone="danger" role="alert" class="mt-2">
+            <span>{{ t('shareForm.coursesFailed') }}</span>
+            <button uiButton variant="ghost" size="sm" type="button" (click)="coursesResource.reload()">
+              {{ t('retry') }}
+            </button>
           </div>
         }
         @if (targetIds().length > 0) {
@@ -62,24 +74,33 @@ interface FileShareFormData {
             @for (id of targetIds(); track id) {
               <span uiBadge class="gap-2">
                 {{ targetLabel(id) }}
-                <button type="button" class="text-xs" (click)="removeTarget(id)">✕</button>
+                <button
+                  type="button"
+                  class="text-xs"
+                  [attr.aria-label]="t('shareForm.remove', { name: targetLabel(id) })"
+                  (click)="removeTarget(id)"
+                >
+                  ✕
+                </button>
               </span>
             }
           </div>
         }
       </ui-field>
-      <ui-field label="Permiso" [field]="form.permission">
+      <ui-field [label]="t('shareForm.permission')" [field]="form.permission">
         <select uiSelect id="permission" [formField]="form.permission">
-          <option value="VIEW">Solo ver</option>
-          <option value="EDIT">Puede editar</option>
+          <option value="VIEW">{{ t('shareForm.VIEW') }}</option>
+          <option value="EDIT">{{ t('shareForm.EDIT') }}</option>
         </select>
       </ui-field>
     </div>
     <div uiModalFooter class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
       <button uiButton variant="ghost" class="w-full sm:w-auto" type="button" (click)="closeModal.emit(undefined)">
-        Cancelar
+        {{ t('shareForm.cancel') }}
       </button>
-      <button uiButton variant="primary" class="w-full sm:w-auto" type="submit">Compartir</button>
+      <button uiButton variant="primary" class="w-full sm:w-auto" type="submit" [loading]="saving()" [disabled]="saving()">
+        {{ t('shareForm.submit') }}
+      </button>
     </div>
   </form>`,
 })
@@ -90,6 +111,9 @@ export default class FileShareForm {
   private http = inject(HttpClient);
   private toast = inject(Toast);
   private store = inject(Store);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.area(FILES_TEXTS);
+  protected readonly saving = signal(false);
 
   private fileShareModel = signal<FileShareFormData>({
     targetType: 'COURSE',
@@ -99,8 +123,8 @@ export default class FileShareForm {
   });
 
   public form = form(this.fileShareModel, (schemaPath) => {
-    required(schemaPath.targetType, { message: 'El tipo de destino es requerido' });
-    required(schemaPath.permission, { message: 'El permiso es requerido' });
+    required(schemaPath.targetType, { message: () => this.t('shareForm.targetTypeRequired') });
+    required(schemaPath.permission, { message: () => this.t('shareForm.permissionRequired') });
   });
 
   public targetIds = signal<string[]>([]);
@@ -117,6 +141,8 @@ export default class FileShareForm {
     },
     { defaultValue: [] },
   );
+
+  protected readonly courses = computed(() => loaded(this.coursesResource) ?? []);
 
   constructor() {
     effect(() => {
@@ -142,7 +168,7 @@ export default class FileShareForm {
     const targetId = formValue.targetType === 'COURSE' ? (formValue.courseId?.trim() ?? '') : formValue.targetId.trim();
 
     if (!targetId) {
-      this.toast.showError('Ingresa un ID válido.');
+      this.toast.showError(this.t('shareForm.invalidId'));
       return;
     }
     this.targetIds.update((current) => {
@@ -178,19 +204,20 @@ export default class FileShareForm {
     if (targetType !== 'COURSE') {
       return id;
     }
-    const course = this.coursesResource.value()?.find((item) => item.id === id);
+    const course = this.courses().find((item) => item.id === id);
     return course?.name ?? id;
   }
 
   onSubmit(event: Event) {
     event.preventDefault();
+    if (this.saving()) return;
     if (!this.hasTargets()) {
-      this.toast.showError('Agrega al menos un ID.');
+      this.toast.showError(this.t('shareForm.noTargets'));
       return;
     }
 
     if (this.form().invalid()) {
-      this.toast.showError('Formulario invalido');
+      this.toast.showError(this.t('shareForm.invalid'));
       return;
     }
 
@@ -220,17 +247,19 @@ export default class FileShareForm {
 
     const mutations = [...shareMutations, ...removeMutations];
     if (mutations.length === 0) {
-      this.toast.showError('No hay cambios para guardar.');
+      this.toast.showError(this.t('shareForm.noChanges'));
       return;
     }
 
+    this.saving.set(true);
     forkJoin(mutations).subscribe({
       next: () => {
-        this.toast.showSuccess('Cambios guardados correctamente');
+        this.toast.showSuccess(this.t('shareForm.saved'));
         this.closeModal.emit({ shared: true });
       },
-      error: () => {
-        this.toast.showError('Error al actualizar los accesos');
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.toast.showError(refusalText(error, this.t('shareForm.failed')));
       },
     });
   }

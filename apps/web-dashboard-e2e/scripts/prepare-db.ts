@@ -622,6 +622,7 @@ async function seedFixtures(databaseUrl: string) {
     await seedEnglishFinances(prisma, passwordHash, roleId);
     await seedEnglishStore(prisma, passwordHash, roleId);
     await seedEnglishGradebook(prisma, passwordHash, roleId);
+    await seedEnglishSchedule(prisma, passwordHash, roleId);
 
     console.log(`✓ Seeded e2e fixtures (org ${org.id})`);
   } finally {
@@ -2232,6 +2233,116 @@ async function seedEnglishGradebook(
         ],
       },
     },
+  });
+}
+
+/** LOC-001-S16: a group's weekly schedule, edited and read in English (see `data.englishSchedule`). */
+async function seedEnglishSchedule(
+  prisma: PrismaClient,
+  passwordHash: string,
+  roleId: (name: string) => Promise<string>,
+) {
+  const fx = data.englishSchedule;
+  const organization = await prisma.organization.create({
+    data: {
+      name: fx.organization,
+      description: 'Datos de prueba e2e (LOC-001)',
+      onboardingCompleted: true,
+      defaultLanguage: 'en',
+    },
+  });
+  const organizationId = organization.id;
+  const school = await prisma.school.create({
+    data: {
+      organizationId,
+      name: fx.school,
+      shortName: 'CRE',
+      logo: '',
+      address: 'Calle 11',
+      city: 'Ciudad',
+      state: 'Estado',
+      zip: '0000',
+      country: 'PA',
+      email: 'colegio-reloj@skooltrak.test',
+      phone: '000-0000',
+      website: 'https://skooltrak.test',
+      currentYear: new Date().getFullYear(),
+    },
+  });
+  const schoolId = school.id;
+  const account = async (person: { email: string; firstName: string; lastName: string; role: string }) => {
+    const { role, ...names } = person;
+    const user = await prisma.user.create({
+      data: {
+        ...names,
+        name: `${person.firstName} ${person.lastName}`,
+        password: passwordHash,
+        emailVerified: true,
+        roleId: await roleId(role),
+        organizationId,
+        onboardingStep: 'completed',
+      },
+    });
+    await prisma.account.create({
+      data: { id: randomUUID(), accountId: user.id, providerId: 'credential', userId: user.id, password: passwordHash },
+    });
+    await prisma.member.create({
+      data: { id: randomUUID(), organizationId, userId: user.id, role: role === 'ORG_ADMIN' ? 'owner' : 'member' },
+    });
+    return user.id;
+  };
+  await account(fx.admin);
+  const teacher = await prisma.teacher.create({
+    data: {
+      userId: await account(fx.teacher),
+      organizationId,
+      firstName: fx.teacher.firstName,
+      middleName: '',
+      fatherName: fx.teacher.lastName,
+      motherName: '',
+      gender: 'FEMALE',
+      private: { create: { documentId: 'E2E-CLOCK-EN', birthDate: new Date('1985-01-01') } },
+    },
+  });
+  const metric = await prisma.gradeMetric.create({ data: { ...data.metric, name: 'Escala Reloj' } });
+  const degree = await prisma.degree.create({ data: { name: 'Reloj', shortName: 'RE', schoolId } });
+  const studyPlan = await prisma.studyPlan.create({
+    data: {
+      name: 'Reloj',
+      shortName: 'RE',
+      level: 7,
+      description: 'Reloj',
+      degreeId: degree.id,
+      schoolId,
+      gradeMetricId: metric.id,
+    },
+  });
+  const group = await prisma.classGroup.create({
+    data: { name: fx.group, organizationId, schoolId, studyPlanId: studyPlan.id, teacherId: teacher.id, active: true },
+  });
+  const courses = {} as Record<'first' | 'second', string>;
+  for (const key of ['first', 'second'] as const) {
+    const subject = await prisma.subject.create({ data: { organizationId, ...fx.courses[key], area: 'Ciencias' } });
+    const course = await prisma.course.create({
+      data: {
+        ...fx.courses[key],
+        shortName: fx.courses[key].code,
+        organizationId,
+        schoolId,
+        subjectId: subject.id,
+        studyPlanId: studyPlan.id,
+        teacherId: teacher.id,
+      },
+    });
+    courses[key] = course.id;
+  }
+  await prisma.classGroupWeeklySchedule.createMany({
+    data: fx.seeded.map(({ course, ...slot }) => ({
+      ...slot,
+      classGroupId: group.id,
+      courseId: courses[course],
+      location: fx.room,
+    })),
   });
 }
 

@@ -508,4 +508,23 @@ export const data = {
       { firstName: 'Quim', lastName: 'Verde', documentId: '8-100-004', scores: [4, 'EX'] },
     ],
   },
+  /**
+   * LOC-001-S16: only `courses/schedule-english.spec.ts` uses these, in an organization of their own whose default
+   * language is English. The spec adds, edits and deletes classes of `group` and leaves `seeded` as it found it.
+   */
+  englishSchedule: {
+    organization: 'Organización Reloj E2E',
+    school: 'Colegio Reloj E2E',
+    /** May edit schedules. */
+    admin: { email: 'schedule.admin.english.e2e@skooltrak.test', firstName: 'Ida', lastName: 'Planner', role: 'ORG_ADMIN' },
+    /** Teaches the group's courses and only reads the schedule. */
+    teacher: { email: 'schedule.teacher.english.e2e@skooltrak.test', firstName: 'Tess', lastName: 'Bell', role: 'TEACHER' },
+    group: '7°D Reloj',
+    room: 'Aula Reloj',
+    courses: { first: { name: 'Química Reloj E2E', code: 'QUI-R' }, second: { name: 'Arte Reloj E2E', code: 'ART-R' } },
+    seeded: [
+      { course: 'first', weekday: 'MONDAY', startTime: '07:00', endTime: '07:45' },
+      { course: 'second', weekday: 'WEDNESDAY', startTime: '08:00', endTime: '08:45' },
+    ],
+  },
 } as const;

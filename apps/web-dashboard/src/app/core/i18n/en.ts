@@ -140,7 +140,7 @@ export const en: Translation = {
       range: '{{ start }} to {{ end }}',
       notTaken: '{{ count }} not taken',
       block: 'Block',
-      break: 'Break',
+      break: 'Recess',
       free: 'free',
       inProgress: 'in progress',
       upcoming: 'not started',

@@ -1,4 +1,4 @@
-import { describeTime, firstClash, isValidRange, overlaps } from './schedule-conflicts';
+import { firstClash, isValidRange, overlaps, timeParams } from './schedule-conflicts';
 
 describe('schedule conflicts', () => {
   const mon = (startTime: string, endTime: string, id?: string) => ({
@@ -28,10 +28,13 @@ describe('schedule conflicts', () => {
     expect(firstClash(mon('07:15', '07:45', 'c'), slots)?.id).toBe('a');
   });
 
-  it('describes a slot in Spanish', () => {
-    expect(describeTime({ weekday: 'THURSDAY', startTime: '12:30', endTime: '13:15' })).toBe(
-      'el jueves de 12:30 a 13:15',
-    );
+  it('writes the day and times of a slot in each language', () => {
+    const params = timeParams({ weekday: 'THURSDAY', startTime: '12:30', endTime: '13:15' });
+    const read = (language: 'es' | 'en') =>
+      [params.day, params.start, params.end].map((write) => write(language).replace(/\u00a0/g, ' '));
+
+    expect(read('es')).toEqual(['jueves', '12:30 p. m.', '1:15 p. m.']);
+    expect(read('en')).toEqual(['Thursday', '12:30 PM', '1:15 PM']);
   });
 
   it('validates HH:mm ranges', () => {

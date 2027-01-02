@@ -1,11 +1,13 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { WeekDay } from '@generated/prisma';
 import { PrismaService } from '../prisma.service';
-import { describeTime, firstClash, isValidRange } from './schedule-conflicts';
+import { firstClash, isValidRange, timeParams } from './schedule-conflicts';
 import { CreateGroupsScheduleInput } from './dto/create-groups-schedule.input';
 import { UpdateGroupsScheduleInput } from './dto/update-groups-schedule.input';
 import { pickFields, requireText } from '@/auth/pick-fields';
-export const INVALID_RANGE = 'La hora de fin debe ser posterior a la de inicio (formato HH:mm)';
+import { apiError, errorText } from '@/auth/errors';
+
+export const INVALID_RANGE = errorText('schedules.invalidRange');
 
 export interface ScheduleCandidate {
   id?: string;
@@ -49,7 +51,8 @@ export class GroupsSchedulesService {
    * of the same teacher (409), or whose times are not a valid HH:mm range (400).
    */
   async assertNoClash(candidate: ScheduleCandidate): Promise<void> {
-    if (!isValidRange(candidate.startTime, candidate.endTime)) throw new BadRequestException(INVALID_RANGE);
+    if (!isValidRange(candidate.startTime, candidate.endTime))
+      throw new BadRequestException(apiError('schedules.invalidRange'));
     if (candidate.recess) return;
 
     const sameDay = await this.prisma.classGroupWeeklySchedule.findMany({
@@ -66,7 +69,13 @@ export class GroupsSchedulesService {
     const groupClash = firstClash(candidate, sameDay);
     if (groupClash) {
       const subject = groupClash.course.subject?.name ?? groupClash.course.name;
-      throw new ConflictException(`${groupClash.classGroup.name} ya tiene ${subject} ${describeTime(groupClash)}`);
+      throw new ConflictException(
+        apiError('schedules.groupClash', {
+          group: groupClash.classGroup.name,
+          course: subject,
+          ...timeParams(groupClash),
+        }),
+      );
     }
 
     const course = await this.prisma.course.findUnique({
@@ -86,9 +95,14 @@ export class GroupsSchedulesService {
     const teacherClash = firstClash(candidate, teacherDay);
     if (teacherClash) {
       const user = course.teacher?.user;
-      const teacher = user ? `${user.firstName} ${user.lastName}`.trim() : 'El docente';
       throw new ConflictException(
-        `${teacher} ya tiene clase con ${teacherClash.classGroup.name} ${describeTime(teacherClash)}`,
+        apiError('schedules.teacherClash', {
+          teacher: user
+            ? `${user.firstName} ${user.lastName}`.trim()
+            : (language) => errorText('schedules.theTeacher', undefined, language),
+          group: teacherClash.classGroup.name,
+          ...timeParams(teacherClash),
+        }),
       );
     }
   }

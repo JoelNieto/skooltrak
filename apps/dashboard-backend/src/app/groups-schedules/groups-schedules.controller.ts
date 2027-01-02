@@ -6,7 +6,7 @@ import {
   PermissionsGuard,
   RequirePermissions,
 } from '@/auth';
-import { apiError } from '@/auth/errors';
+import { apiError, errorText } from '@/auth/errors';
 import {
   BadRequestException,
   Body,
@@ -30,8 +30,8 @@ import { UpdateGroupsScheduleInput } from './dto/update-groups-schedule.input';
 import { GroupsSchedulesService } from './groups-schedules.service';
 import { MySchedule, MyScheduleService } from './my-schedule.service';
 
-export const GROUP_DENIED = 'No tienes acceso al horario de este grupo';
-export const COURSE_MISMATCH = 'El curso no pertenece a la escuela del grupo';
+export const GROUP_DENIED = errorText('schedules.groupDenied');
+export const COURSE_MISMATCH = errorText('schedules.courseMismatch');
 
 const STAFF_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN', 'TEACHER']);
 
@@ -163,7 +163,7 @@ export class GroupsSchedulesController {
         recess: true,
       },
     });
-    if (!slot) throw new NotFoundException('Horario no encontrado');
+    if (!slot) throw new NotFoundException(apiError('schedules.notFound'));
     return slot;
   }
 
@@ -172,14 +172,14 @@ export class GroupsSchedulesController {
       where: { id: classGroupId },
       select: { id: true, organizationId: true, schoolId: true },
     });
-    if (!group) throw new NotFoundException('Grupo no encontrado');
+    if (!group) throw new NotFoundException(apiError('groups.notFound'));
     return group;
   }
 
   private async assertGroupInOrganization(user: AuthUserContext | undefined, classGroupId: string) {
     const organizationId = requireOrganization(user);
     const group = await this.group(classGroupId);
-    if (group.organizationId !== organizationId) throw new ForbiddenException(GROUP_DENIED);
+    if (group.organizationId !== organizationId) throw new ForbiddenException(apiError('schedules.groupDenied'));
     return group;
   }
 
@@ -198,7 +198,7 @@ export class GroupsSchedulesController {
         return;
       }
     }
-    throw new ForbiddenException(GROUP_DENIED);
+    throw new ForbiddenException(apiError('schedules.groupDenied'));
   }
 
   /** A slot's course must be taught in the group's school and organization (400 otherwise). */
@@ -209,6 +209,6 @@ export class GroupsSchedulesController {
     const found = await this.prisma.course.count({
       where: { id: courseId, organizationId: group.organizationId, schoolId: group.schoolId },
     });
-    if (!found) throw new BadRequestException(COURSE_MISMATCH);
+    if (!found) throw new BadRequestException(apiError('schedules.courseMismatch'));
   }
 }

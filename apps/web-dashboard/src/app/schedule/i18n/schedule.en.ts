@@ -37,7 +37,7 @@ export const scheduleEn: typeof scheduleEs = {
   classesPerGroup: 'Classes per group',
   total: '{{ duration }} total',
   lunch: 'Lunch',
-  recess: 'Break',
+  recess: 'Recess',
   noLocation: 'No location',
   noTeacher: 'No teacher',
   block: '{{ name }}, {{ day }} {{ start }} to {{ end }}, {{ who }}',

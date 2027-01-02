@@ -76,7 +76,9 @@ describe('GroupsSchedulesService.assertNoClash', () => {
 
   it('refuses a class that overlaps another class of the group', async () => {
     await expect(svc.assertNoClash({ ...base, startTime: '12:40', endTime: '13:25' })).rejects.toThrow(
-      new ConflictException('7°A ya tiene Expresiones Artísticas el jueves de 12:30 a 13:15'),
+      new ConflictException(
+        '7°A ya tiene Expresiones Artísticas el jueves de 12:30\u00a0p.\u00a0m. a 1:15\u00a0p.\u00a0m.',
+      ),
     );
   });
 
@@ -90,7 +92,11 @@ describe('GroupsSchedulesService.assertNoClash', () => {
   it('refuses a class whose teacher is with another group at that time', async () => {
     await expect(
       svc.assertNoClash({ ...base, courseId: 'C2', weekday: 'MONDAY', startTime: '07:30', endTime: '08:15' }),
-    ).rejects.toThrow(new ConflictException('Ana Castillo ya tiene clase con 7°B el lunes de 07:00 a 07:45'));
+    ).rejects.toThrow(
+      new ConflictException(
+        'Ana Castillo ya tiene clase con 7°B el lunes de 7:00\u00a0a.\u00a0m. a 7:45\u00a0a.\u00a0m.',
+      ),
+    );
   });
 
   it('ignores recess slots and rejects invalid ranges', async () => {

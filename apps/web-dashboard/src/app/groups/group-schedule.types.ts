@@ -34,9 +34,13 @@ export interface ScheduleDraft {
   remoteLink: string;
 }
 
-export function teacherName(teacher: { user?: { firstName: string; lastName: string } | null } | null | undefined) {
+/** The teacher's name, or `none` (the screen's words for it) without one. */
+export function teacherName(
+  teacher: { user?: { firstName: string; lastName: string } | null } | null | undefined,
+  none: string,
+) {
   const user = teacher?.user;
-  return user ? `${user.firstName} ${user.lastName}`.trim() : 'Sin docente';
+  return user ? `${user.firstName} ${user.lastName}`.trim() : none;
 }
 
 export function subjectName(course: { name: string; subject?: { name: string } | null }) {

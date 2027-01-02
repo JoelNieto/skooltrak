@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { NO_ERRORS_SCHEMA, signal, Type } from '@angular/core';
+import { signal, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -8,6 +8,7 @@ import { vi } from 'vitest';
 import { Toast } from '#/ui';
 import Auth from '../auth/auth';
 import { I18n, provideI18n } from '../core/i18n/i18n';
+import { SCHEDULE_TEXTS } from '../schedule/i18n/schedule.texts';
 import { languageInterceptor } from '../core/language.interceptor';
 import Store from '../core/store';
 import { RAW_KEY, speakEnglish } from '../testing/language';
@@ -16,7 +17,6 @@ import { Failure, serve } from '../testing/serve';
 import Group from './group';
 import GroupHabits from './group-habits';
 import GroupHome from './group-home';
-import GroupSchedule from './group-schedule';
 import Groups from './groups';
 import { groupsEn } from './i18n/groups.en';
 import { groupsEs } from './i18n/groups.es';
@@ -32,7 +32,15 @@ const PERIODS = '/api/v1/periods';
 const METRICS = '/api/v1/habit-metrics';
 const BY_GROUP = '/api/v1/habit-evaluations/by-group';
 const SAVE = '/api/v1/habit-evaluations';
-const SPANISH = differing(groupsEs, groupsEn);
+// A class block's name is nearly all values, and would match English text around it.
+const { block: _block, ...schedule } = groupsEs.schedule;
+const SPANISH = differing({ ...groupsEs, schedule }, groupsEn);
+const SCHEDULE = `/api/v1/groups-schedules/by-class-group/${GROUP_ID}`;
+const scheduleAnswers = {
+  [SCHEDULE]: [],
+  [`${SCHEDULE}/teacher-busy`]: [],
+  [`/api/v1/courses/by-group/${GROUP_ID}`]: [],
+};
 
 const student = (id: string, firstName: string, enrollmentStatus = 'ACTIVE') => ({
   id,
@@ -107,13 +115,9 @@ describe('Groups and habits in Spanish and English (LOC-001-S16)', () => {
         },
       ],
     });
-    // The schedule is translated by LOC-001-S16 part 4.
-    TestBed.overrideComponent(GroupHome, {
-      remove: { imports: [GroupSchedule] },
-      add: { schemas: [NO_ERRORS_SCHEMA] },
-    });
     http = TestBed.inject(HttpTestingController);
     await TestBed.inject(I18n).loadArea(GROUPS_TEXTS);
+    await TestBed.inject(I18n).loadArea(SCHEDULE_TEXTS);
     toast.showSuccess.mockReset();
     toast.showError.mockReset();
   });
@@ -142,7 +146,7 @@ describe('Groups and habits in Spanish and English (LOC-001-S16)', () => {
 
   describe('a group', () => {
     const page = (answers: Record<string, unknown> = {}) =>
-      render(Group, { [GROUP]: group(), [DUE]: [], [CHANNELS]: [], ...habitAnswers, ...answers }, { id: GROUP_ID });
+      render(Group, { [GROUP]: group(), [DUE]: [], [CHANNELS]: [], ...scheduleAnswers, ...habitAnswers, ...answers }, { id: GROUP_ID });
     const open = async (tab: string) => {
       button(tab).click();
       await serve(fixture, habitAnswers);
@@ -155,6 +159,7 @@ describe('Groups and habits in Spanish and English (LOC-001-S16)', () => {
       await switchTo('en');
       shows('Homeroom teacher:', 'Unassigned', '2 students', 'Message the group', 'Due this week');
       shows('Nothing is due this week.', 'This group doesn’t have a channel yet.');
+      shows('Weekly schedule', 'There’s no schedule for 7°B yet');
       inEnglish();
       await open('Students');
       shows('Search by name or ID number', 'Withdrawn', 'Nora Vega');
@@ -204,6 +209,7 @@ describe('Groups and habits in Spanish and English (LOC-001-S16)', () => {
         .forEach((retry) => retry.click());
       await serve(fixture, { [DUE]: [], [CHANNELS]: [] });
       shows('Nothing is due this week.', 'This group doesn’t have a channel yet.');
+      shows('Weekly schedule', 'There’s no schedule for 7°B yet');
     });
   });
 

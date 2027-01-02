@@ -10,6 +10,7 @@ import { FINANCE_ERRORS } from './finance';
 import { GRADE_ERRORS } from './grades';
 import { GROUP_ERRORS } from './groups';
 import { ONBOARDING_ERRORS } from './onboarding';
+import { SCHEDULE_ERRORS } from './schedules';
 import { STORE_ERRORS } from './store';
 import type { ErrorNamespace } from './types';
 import { USER_ERRORS } from './users';
@@ -33,6 +34,7 @@ export const ERROR_CATALOG = {
   grades: GRADE_ERRORS,
   groups: GROUP_ERRORS,
   onboarding: ONBOARDING_ERRORS,
+  schedules: SCHEDULE_ERRORS,
   store: STORE_ERRORS,
   users: USER_ERRORS,
   validation: VALIDATION_ERRORS,

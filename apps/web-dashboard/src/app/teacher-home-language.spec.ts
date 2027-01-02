@@ -582,7 +582,7 @@ describe('Teacher home in Spanish and English (LOC-001-S15)', () => {
         'Unread',
         'Over 48 h',
         'Blocks of the school day',
-        'Break',
+        'Recess',
       ],
     ],
   ] as const)('@FR-LOC-001.7 writes the week, attention, alerts and messages (%s)', async (language, texts) => {

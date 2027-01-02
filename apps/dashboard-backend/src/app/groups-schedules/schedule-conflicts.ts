@@ -1,3 +1,5 @@
+import type { Language } from '@/auth';
+import { formatsFor } from '@/shared';
 import { WeekDay } from '@generated/prisma';
 
 /**
@@ -6,16 +8,6 @@ import { WeekDay } from '@generated/prisma';
  * - a teacher can't be in two groups at the same time.
  * Ranges are half-open ("07:00–07:45" and "07:45–08:30" don't clash). Recess slots never clash.
  */
-
-export const DAY_NAMES: Record<WeekDay, string> = {
-  MONDAY: 'lunes',
-  TUESDAY: 'martes',
-  WEDNESDAY: 'miércoles',
-  THURSDAY: 'jueves',
-  FRIDAY: 'viernes',
-  SATURDAY: 'sábado',
-  SUNDAY: 'domingo',
-};
 
 export interface SlotTime {
   id?: string;
@@ -40,9 +32,18 @@ export function firstClash<T extends SlotTime>(candidate: SlotTime, others: T[])
   return others.find((o) => o.id !== candidate.id && overlaps(candidate, o));
 }
 
-/** "el jueves de 12:30 a 13:15" */
-export function describeTime(slot: SlotTime): string {
-  return `el ${DAY_NAMES[slot.weekday]} de ${slot.startTime} a ${slot.endTime}`;
+/** The order of the week, to name a day in the reader's language. */
+const WEEK: readonly WeekDay[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+
+/** The `day`, `start` and `end` of a clash message: "jueves de 12:30 p. m." / "Thursday from 12:30 PM". */
+export function timeParams(slot: SlotTime) {
+  return {
+    // Any week that starts on a Monday: 1 January 2024.
+    day: (language: Language) =>
+      formatsFor(language).weekdayName(`2024-01-0${WEEK.indexOf(slot.weekday) + 1}`, { width: 'long' }),
+    start: (language: Language) => formatsFor(language).clock(slot.startTime),
+    end: (language: Language) => formatsFor(language).clock(slot.endTime),
+  };
 }
 
 export function isValidRange(startTime: string, endTime: string): boolean {

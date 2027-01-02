@@ -1,5 +1,5 @@
-import { Button, Icon, Toast, UiField, UiInput, UiSelect, Formats } from '#/ui';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Alert, Button, Icon, Toast, UiField, UiInput, UiSelect, Formats } from '#/ui';
+import { HttpClient } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -22,19 +22,25 @@ import {
   TimeRange,
   toMinutes,
   toTime,
+  dayLabel,
   weekdayName,
   weekDays,
   WEEKDAYS,
   WeekdayKey,
 } from './schedule-grid';
-import { sentence } from '../core/formatting';
+import { apiErrorMessage } from '../core/api-error-message';
+import { listOf, sentence } from '../core/formatting';
+import { I18n } from '../core/i18n/i18n';
+import { SCHEDULE_TEXTS } from '../schedule/i18n/schedule.texts';
+import { GROUPS_TEXTS } from './i18n/groups.texts';
 
 /** A slot of this group, for the live clash check. */
 export type GroupSlotRef = TimeRange & { id: string; label: string };
 
 export type ScheduleFormResult =
-  | { kind: 'added'; ids: string[]; message: string }
-  | { kind: 'updated'; id: string; before: ScheduleDraft & { weekday: WeekdayKey }; message: string };
+  /** `partial`: a day was refused after others had been added. */
+  | { kind: 'added'; ids: string[]; partial: boolean }
+  | { kind: 'updated'; id: string; before: ScheduleDraft & { weekday: WeekdayKey } };
 
 /**
  * Side panel to add or edit a class of the group's weekly schedule. Adding can create the same
@@ -44,7 +50,7 @@ export type ScheduleFormResult =
 @Component({
   selector: 'app-group-schedule-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Button, Icon, UiField, UiInput, UiSelect, FormField],
+  imports: [Alert, Button, Icon, UiField, UiInput, UiSelect, FormField],
   template: `
     <dialog
       #dialog
@@ -56,19 +62,25 @@ export type ScheduleFormResult =
         <header class="flex items-start justify-between gap-3 border-b border-line px-6 pt-6 pb-4 sm:px-7">
           <div class="flex flex-col gap-1">
             <h2 id="schedule-form-title" class="font-display text-xl font-medium text-ink-strong">
-              {{ mode() === 'add' ? 'Agregar clase' : 'Editar clase' }}
+              {{ t(mode() === 'add' ? 'scheduleForm.addTitle' : 'scheduleForm.editTitle') }}
             </h2>
-            <span class="text-sm text-ink-muted">{{ groupName() }} · Horario semanal</span>
+            <span class="text-sm text-ink-muted">{{ t('scheduleForm.subtitle', { group: groupName() }) }}</span>
           </div>
-          <button uiButton type="button" iconOnly aria-label="Cerrar" (click)="closed.emit()">
+          <button uiButton type="button" iconOnly [attr.aria-label]="t('scheduleForm.close')" (click)="closed.emit()">
             <ui-icon name="x" class="text-lg" />
           </button>
         </header>
 
         <div class="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 sm:px-7">
-          <ui-field label="Curso" [field]="form.courseId" [hint]="courseHint()">
+          @if (coursesFailed()) {
+            <div uiAlert tone="danger" role="alert">
+              <span>{{ t('schedule.editorFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="retry.emit()">{{ t('retry') }}</button>
+            </div>
+          }
+          <ui-field [label]="t('scheduleForm.course')" [field]="form.courseId" [hint]="courseHint()">
             <select uiSelect [formField]="form.courseId">
-              <option value="" disabled>Elegir un curso del grupo…</option>
+              <option value="" disabled>{{ t('scheduleForm.chooseCourse') }}</option>
               @for (course of courses(); track course.id) {
                 <option [value]="course.id">{{ courseLabel(course) }}</option>
               }
@@ -77,7 +89,8 @@ export type ScheduleFormResult =
 
           <fieldset class="flex flex-col gap-2">
             <legend class="mb-2 text-sm font-semibold text-ink-strong">
-              {{ mode() === 'add' ? 'Días' : 'Día' }}<span class="ml-0.5 text-error" aria-hidden="true">*</span>
+              {{ t(mode() === 'add' ? 'scheduleForm.days' : 'scheduleForm.day')
+              }}<span class="ml-0.5 text-error" aria-hidden="true">*</span>
             </legend>
             <div class="grid grid-cols-7 gap-1.5">
               @for (day of weekdays(); track day.key) {
@@ -101,21 +114,23 @@ export type ScheduleFormResult =
             @if (daysError()) {
               <p class="text-xs text-error" aria-live="polite">{{ daysError() }}</p>
             } @else if (mode() === 'add') {
-              <p class="text-xs text-ink-muted">Elige varios días para crear la misma clase en cada uno.</p>
+              <p class="text-xs text-ink-muted">{{ t('scheduleForm.daysHint') }}</p>
             }
           </fieldset>
 
           <div class="flex flex-col gap-2">
             <div class="grid grid-cols-2 gap-3">
-              <ui-field label="Inicio" [field]="form.startTime">
+              <ui-field [label]="t('scheduleForm.start')" [field]="form.startTime">
                 <input uiInput type="time" step="300" [formField]="form.startTime" />
               </ui-field>
-              <ui-field label="Fin" [field]="form.endTime" [error]="rangeError()">
+              <ui-field [label]="t('scheduleForm.end')" [field]="form.endTime" [error]="rangeError()">
                 <input uiInput type="time" step="300" [formField]="form.endTime" />
               </ui-field>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="mr-1 text-xs font-medium text-ink-muted">Duración: {{ duration() }}</span>
+              <span class="mr-1 text-xs font-medium text-ink-muted">{{
+                t('scheduleForm.duration', { duration: duration() })
+              }}</span>
               @for (minutes of [45, 90]; track minutes) {
                 <button
                   type="button"
@@ -129,8 +144,12 @@ export type ScheduleFormResult =
           </div>
 
           <fieldset class="flex flex-col gap-3">
-            <legend class="mb-2 text-sm font-semibold text-ink-strong">Modalidad</legend>
-            <div class="inline-flex self-start gap-1 rounded-full bg-surface-2 p-1" role="group" aria-label="Modalidad">
+            <legend class="mb-2 text-sm font-semibold text-ink-strong">{{ t('scheduleForm.mode') }}</legend>
+            <div
+              class="inline-flex self-start gap-1 rounded-full bg-surface-2 p-1"
+              role="group"
+              [attr.aria-label]="t('scheduleForm.mode')"
+            >
               @for (opt of modalities; track opt.remote) {
                 @let on = model().remote === opt.remote;
                 <button
@@ -140,21 +159,22 @@ export type ScheduleFormResult =
                   [attr.aria-pressed]="on"
                   (click)="setRemote(opt.remote)"
                 >
-                  {{ opt.label }}
+                  {{ opt.remote ? words('remote') : t('scheduleForm.inPerson') }}
                 </button>
               }
             </div>
             @if (model().remote) {
-              <ui-field
-                label="Enlace de la clase"
-                [field]="form.remoteLink"
-                hint="Estudiantes y familias lo ven en el horario a la hora de la clase."
-              >
+              <ui-field [label]="t('scheduleForm.link')" [field]="form.remoteLink" [hint]="t('scheduleForm.linkHint')">
                 <input uiInput type="url" placeholder="https://meet.google.com/…" [formField]="form.remoteLink" />
               </ui-field>
             } @else {
-              <ui-field label="Ubicación" [field]="form.location" optional>
-                <input uiInput type="text" placeholder="Ej. Aula 12, Laboratorio 2" [formField]="form.location" />
+              <ui-field [label]="t('scheduleForm.location')" [field]="form.location" optional>
+                <input
+                  uiInput
+                  type="text"
+                  [placeholder]="t('scheduleForm.locationExample')"
+                  [formField]="form.location"
+                />
               </ui-field>
             }
           </fieldset>
@@ -162,28 +182,32 @@ export type ScheduleFormResult =
           @if (clash(); as message) {
             <div role="alert" class="flex gap-2.5 rounded-xl bg-error/10 px-3.5 py-3 text-sm text-ink">
               <ui-icon name="circle-x" class="mt-0.5 shrink-0 text-lg text-error" />
-              <span><b class="font-semibold text-error">Choque de horario.</b> {{ message }}</span>
+              <span
+                ><b class="font-semibold text-error">{{ t('scheduleForm.clashTitle') }}</b> {{ message }}</span
+              >
             </div>
           } @else if (freeText()) {
             <div role="status" class="flex gap-2.5 rounded-xl bg-success/10 px-3.5 py-3 text-sm text-ink">
               <ui-icon name="check" class="mt-0.5 shrink-0 text-lg text-success" />
-              <span><b class="font-semibold text-success">Sin choques.</b> {{ freeText() }}</span>
+              <span
+                ><b class="font-semibold text-success">{{ t('scheduleForm.noClashTitle') }}</b> {{ freeText() }}</span
+              >
             </div>
           }
         </div>
 
-        <footer class="flex items-center justify-between gap-2 border-t border-line px-6 pt-4 pb-6 sm:px-7">
+        <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-line px-6 pt-4 pb-6 sm:px-7">
           <div>
             @if (mode() === 'edit') {
               <button uiButton variant="ghost" type="button" class="text-error" (click)="deleteRequested.emit()">
-                Eliminar clase
+                {{ t('scheduleForm.remove') }}
               </button>
             }
           </div>
-          <div class="flex gap-2">
-            <button uiButton type="button" (click)="closed.emit()">Cancelar</button>
+          <div class="ml-auto flex gap-2">
+            <button uiButton type="button" (click)="closed.emit()">{{ t('scheduleForm.cancel') }}</button>
             <button uiButton variant="primary" type="submit" [loading]="saving()" [disabled]="!!clash()">
-              {{ mode() === 'add' ? 'Agregar al horario' : 'Guardar cambios' }}
+              {{ t(mode() === 'add' ? 'scheduleForm.submitAdd' : 'scheduleForm.submitEdit') }}
             </button>
           </div>
         </footer>
@@ -210,6 +234,9 @@ export type ScheduleFormResult =
 })
 export default class GroupScheduleForm {
   protected readonly formats = inject(Formats);
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(GROUPS_TEXTS);
+  protected readonly words = this.#i18n.area(SCHEDULE_TEXTS);
   readonly mode = input<'add' | 'edit'>('add');
   readonly groupId = input.required<string>();
   readonly groupName = input('');
@@ -219,20 +246,20 @@ export default class GroupScheduleForm {
   readonly editingId = input<string | null>(null);
   readonly groupSlots = input<GroupSlotRef[]>([]);
   readonly teacherBusy = input<TeacherBusySlot[]>([]);
+  /** The courses or the teachers' other classes could not be loaded. */
+  readonly coursesFailed = input(false);
 
   readonly closed = output<void>();
   readonly saved = output<ScheduleFormResult>();
   readonly deleteRequested = output<void>();
+  readonly retry = output<void>();
 
   #http = inject(HttpClient);
   #toast = inject(Toast);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly weekdays = computed(() => weekDays(this.formats.current()));
-  protected readonly modalities = [
-    { remote: false, label: 'Presencial' },
-    { remote: true, label: 'Remoto' },
-  ];
+  protected readonly modalities = [{ remote: false }, { remote: true }];
   protected readonly saving = signal(false);
   private readonly submitted = signal(false);
 
@@ -247,9 +274,9 @@ export default class GroupScheduleForm {
   });
 
   protected readonly form = form(this.model, (path) => {
-    required(path.courseId, { message: 'Elige un curso' });
-    required(path.startTime, { message: 'Indica la hora de inicio' });
-    required(path.endTime, { message: 'Indica la hora de fin' });
+    required(path.courseId, { message: () => this.t('scheduleForm.courseRequired') });
+    required(path.startTime, { message: () => this.t('scheduleForm.startRequired') });
+    required(path.endTime, { message: () => this.t('scheduleForm.endRequired') });
   });
 
   constructor() {
@@ -266,12 +293,16 @@ export default class GroupScheduleForm {
 
   protected readonly courseHint = computed(() => {
     const course = this.course();
-    if (!course) return `Solo aparecen los cursos de ${this.groupName() || 'este grupo'}.`;
-    return `${teacherName(course.teacher)} · el docente se toma del curso`;
+    if (!course) return this.t('scheduleForm.courseHint', { group: this.groupName() || this.t('schedule.thisGroup') });
+    return this.t('scheduleForm.teacherFromCourse', { teacher: this.teacher(course) });
   });
 
+  private teacher(course: GroupCourse | undefined) {
+    return teacherName(course?.teacher, this.words('noTeacher'));
+  }
+
   protected courseLabel(course: GroupCourse) {
-    return `${subjectName(course)} — ${teacherName(course.teacher)}`;
+    return `${subjectName(course)} — ${this.teacher(course)}`;
   }
 
   protected readonly validRange = computed(() => {
@@ -281,11 +312,11 @@ export default class GroupScheduleForm {
 
   protected readonly rangeError = computed(() => {
     const { startTime, endTime } = this.model();
-    return startTime && endTime && !this.validRange() ? 'Debe ser posterior al inicio' : null;
+    return startTime && endTime && !this.validRange() ? this.t('scheduleForm.endAfterStart') : null;
   });
 
   protected readonly daysError = computed(() =>
-    this.submitted() && !this.model().weekdays.length ? 'Elige al menos un día' : null,
+    this.submitted() && !this.model().weekdays.length ? this.t('scheduleForm.dayRequired') : null,
   );
 
   protected readonly duration = computed(() => {
@@ -303,7 +334,13 @@ export default class GroupScheduleForm {
       const candidate = { id, weekday, startTime, endTime };
       const own = firstClash(candidate, this.groupSlots());
       if (own)
-        return sentence(`${this.groupName()} ya tiene ${own.label} el ${describeRange(this.formats.current(), own)}`);
+        return sentence(
+          this.t('schedule.hasClass', {
+            group: this.groupName(),
+            course: own.label,
+            when: describeRange(this.formats.current(), own),
+          }),
+        );
       if (teacherId) {
         const busy = firstClash(
           candidate,
@@ -311,7 +348,9 @@ export default class GroupScheduleForm {
         );
         if (busy) {
           const when = describeRange(this.formats.current(), busy);
-          return sentence(`${teacherName(this.course()?.teacher)} está con ${busy.groupName} el ${when}`);
+          return sentence(
+            this.t('schedule.teacherWith', { teacher: this.teacher(this.course()), group: busy.groupName, when }),
+          );
         }
       }
     }
@@ -323,12 +362,18 @@ export default class GroupScheduleForm {
     if (!this.validRange() || !weekdays.length) return null;
     const formats = this.formats.current();
     const days = WEEKDAYS.filter((day) => weekdays.includes(day)).map((day) => weekdayName(formats, day));
-    const list = days.length > 1 ? days.slice(0, -1).join(', ') + ' y ' + days[days.length - 1] : days[0];
-    const when = `${list} de ${formats.clock(startTime)} a ${formats.clock(endTime)}`;
+    const params = {
+      group: this.groupName(),
+      days: listOf(days, formats.locale),
+      start: formats.clock(startTime),
+      end: formats.clock(endTime),
+    };
     const course = this.course();
-    return course?.teacherId
-      ? sentence(`${this.groupName()} y ${teacherName(course.teacher)} están libres el ${when}`)
-      : sentence(`${this.groupName()} está libre el ${when}`);
+    return sentence(
+      course?.teacherId
+        ? this.t('scheduleForm.freeBoth', { ...params, teacher: this.teacher(course) })
+        : this.t('scheduleForm.freeGroup', params),
+    );
   });
 
   protected toggleDay(key: WeekdayKey) {
@@ -352,6 +397,8 @@ export default class GroupScheduleForm {
 
   protected save(event: Event) {
     event.preventDefault();
+    // A second click while the first is on its way saves nothing more.
+    if (this.saving()) return;
     this.submitted.set(true);
     submit(this.form, async () => {
       if (!this.model().weekdays.length || !this.validRange() || this.clash()) return;
@@ -388,19 +435,20 @@ export default class GroupScheduleForm {
         );
         ids.push(created.id);
       } catch (error) {
-        this.#toast.showError(`${day.label}: ${errorMessage(error)}`);
+        this.#toast.showError(
+          this.t('scheduleForm.dayFailed', {
+            day: dayLabel(this.formats.current(), day.key),
+            reason: this.reason(error),
+          }),
+        );
         // Keep the days that worked; let the user fix the rest.
         if (ids.length) {
-          this.saved.emit({ kind: 'added', ids, message: `Clase agregada en ${ids.length} día(s)` });
+          this.saved.emit({ kind: 'added', ids, partial: true });
         }
         return null;
       }
     }
-    return {
-      kind: 'added',
-      ids,
-      message: ids.length > 1 ? `Clase agregada en ${ids.length} días` : 'Clase agregada al horario',
-    };
+    return { kind: 'added', ids, partial: false };
   }
 
   private async update(): Promise<ScheduleFormResult | null> {
@@ -411,20 +459,15 @@ export default class GroupScheduleForm {
       await firstValueFrom(
         this.#http.patch('/api/v1/groups-schedules', { ...this.body(), id, weekday: this.model().weekdays[0] }),
       );
-      return { kind: 'updated', id, before, message: 'Cambios guardados' };
+      return { kind: 'updated', id, before };
     } catch (error) {
-      this.#toast.showError(errorMessage(error));
+      this.#toast.showError(this.reason(error));
       return null;
     }
   }
-}
 
-/** The API's message (e.g. a clash refused with 409), else a generic one. */
-export function errorMessage(error: unknown): string {
-  if (error instanceof HttpErrorResponse) {
-    const body = error.error as { message?: string | string[] } | null;
-    const message = Array.isArray(body?.message) ? body?.message[0] : body?.message;
-    return message || 'No se pudo guardar el horario';
+  /** The API's own reason (a clash refused with 409), else ours. */
+  private reason(error: unknown) {
+    return apiErrorMessage(error, this.t('schedule.saveFailed'));
   }
-  return error instanceof Error ? error.message : 'No se pudo guardar el horario';
 }

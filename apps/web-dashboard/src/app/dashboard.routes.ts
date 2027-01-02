@@ -463,7 +463,7 @@ export const DASHBOARD_ROUTES: Route[] = [
         canActivate: [permissionGuard('VIEW_CLASS_GROUPS')],
         loadComponent: () => import('./groups/group'),
         data: translatedTitle('nav.groups'),
-        ...withTexts(groupsTexts),
+        ...withTexts(groupsTexts, scheduleTexts),
       },
 
       {

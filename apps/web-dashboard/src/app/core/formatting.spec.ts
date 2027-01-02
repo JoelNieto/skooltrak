@@ -59,6 +59,7 @@ describe('web formatting helpers @FR-LOC-001.7', () => {
     expect([dayLabel(es, 'THURSDAY'), dayLabel(en, 'THURSDAY')]).toEqual(['Jueves', 'Thursday']);
     const range = { weekday: 'THURSDAY' as const, startTime: '12:30', endTime: '13:15' };
     expect(plain(describeRange(es, range))).toBe('jueves de 12:30 p. m. a 1:15 p. m.');
+    expect(plain(describeRange(en, range))).toBe('Thursday from 12:30 PM to 1:15 PM');
   });
 
   it('names the months in both languages', () => {

@@ -94,9 +94,11 @@ export function clashingPairs<T extends TimeRange>(slots: readonly T[]): Array<[
   return pairs;
 }
 
-/** "jueves de 12:30 p. m. a 1:15 p. m." */
-export const describeRange = (formats: LanguageFormats, r: TimeRange) =>
-  `${weekdayName(formats, r.weekday)} de ${formats.clock(r.startTime)} a ${formats.clock(r.endTime)}`;
+/** "jueves de 12:30 p. m. a 1:15 p. m." / "Thursday from 12:30 PM to 1:15 PM": a range inside a sentence. */
+export function describeRange(formats: LanguageFormats, r: TimeRange): string {
+  const [from, to] = formats.language === 'es' ? ['de', 'a'] : ['from', 'to'];
+  return `${weekdayName(formats, r.weekday)} ${from} ${formats.clock(r.startTime)} ${to} ${formats.clock(r.endTime)}`;
+}
 
 /** The visible hour window: at least 07:00–14:00, widened to fit every slot. */
 export function hourWindow(slots: readonly TimeRange[]): { start: number; end: number } {

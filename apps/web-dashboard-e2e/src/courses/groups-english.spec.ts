@@ -6,8 +6,8 @@ import { data } from '../support/fixtures';
  * LOC-001-S16 part 3 — the group list, a group and a habit evaluation, in English.
  * docs/product/slices/LOC-001-S16-courses-files-groups.md
  *
- * The teacher of `data.englishGradebook`, who is the group's homeroom teacher. The group's schedule is part 4, so it
- * isn't read here.
+ * The teacher of `data.englishGradebook`, who is the group's homeroom teacher. The group's schedule has its own spec,
+ * `schedule-english.spec.ts`.
  */
 const fx = data.englishGradebook;
 const [NORA] = fx.students;

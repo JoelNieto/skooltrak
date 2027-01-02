@@ -486,6 +486,8 @@ export const data = {
     familyMessage: 'Buenas tardes, ¿puede revisar el herbario?',
     course: { name: 'Botánica Verde E2E', code: 'BOT-V' },
     group: '7°C Verde',
+    /** LOC-001-S16: the school's own habit criterion; the teacher is the group's homeroom teacher. */
+    habit: 'Puntualidad Verde',
     periods: { closed: 'Trimestre Verde 1', open: 'Trimestre Verde 2' },
     categories: { tests: 'Pruebas Verdes', homework: 'Tareas Verdes' },
     columns: { published: 'Examen Verde', draft: 'Cuaderno Verde', old: 'Herbario Verde' },

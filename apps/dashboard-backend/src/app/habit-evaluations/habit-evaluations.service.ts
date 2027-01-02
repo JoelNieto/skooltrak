@@ -34,7 +34,7 @@ export class HabitEvaluationsService {
     });
 
     if (!classGroup) {
-      throw new NotFoundException('Class group not found');
+      throw new NotFoundException(apiError('groups.notFound'));
     }
     if (classGroup.organizationId !== requireOrganization(req.user as AuthUserContext)) {
       throw new ForbiddenException(apiError('access.groupDenied'));
@@ -46,9 +46,7 @@ export class HabitEvaluationsService {
     // Check if user is the teacher of this class group
 
     if (classGroup.teacher?.userId !== userId) {
-      throw new ForbiddenException(
-        'You do not have permission to manage habit evaluations for this group'
-      );
+      throw new ForbiddenException(apiError('groups.evaluationDenied'));
     }
   }
 
@@ -73,7 +71,7 @@ export class HabitEvaluationsService {
     });
 
     if (!teacher) {
-      throw new NotFoundException('Teacher not found for this user');
+      throw new NotFoundException(apiError('groups.evaluatorNotTeacher'));
     }
 
     // Get organization from class group
@@ -83,7 +81,7 @@ export class HabitEvaluationsService {
     });
 
     if (!classGroup) {
-      throw new NotFoundException('Class group not found');
+      throw new NotFoundException(apiError('groups.notFound'));
     }
     await assertPeriodForSchool(this.prisma, input.periodId, classGroup.schoolId);
     await assertHabitMetricForSchool(this.prisma, input.habitMetricId, classGroup.schoolId);
@@ -185,7 +183,7 @@ export class HabitEvaluationsService {
     });
 
     if (!evaluation) {
-      throw new NotFoundException('Habit evaluation not found');
+      throw new NotFoundException(apiError('groups.evaluationNotFound'));
     }
 
     await this.validateTeacherAccess(evaluation.classGroupId);

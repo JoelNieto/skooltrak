@@ -1,8 +1,9 @@
+import { apiError, errorText } from '@/auth/errors';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
 import { PrismaService } from '../prisma.service';
 
-export const HABIT_METRIC_NOT_FOR_SCHOOL = 'El hábito no corresponde al colegio';
+export const HABIT_METRIC_NOT_FOR_SCHOOL = errorText('groups.habitNotForSchool');
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -54,10 +55,10 @@ export async function usesCustomHabitMetrics(prisma: Db, schoolId: string): Prom
 /** 400 unless the metric is one the school uses (its own, or a global one while it has none). */
 export async function assertHabitMetricForSchool(prisma: Db, habitMetricId: string, schoolId: string): Promise<void> {
   const metric = await prisma.habitMetric.findUnique({ where: { id: habitMetricId }, select: { schoolId: true } });
-  if (!metric) throw new BadRequestException(HABIT_METRIC_NOT_FOR_SCHOOL);
+  if (!metric) throw new BadRequestException(apiError('groups.habitNotForSchool'));
   if (metric.schoolId != null) {
-    if (metric.schoolId !== schoolId) throw new BadRequestException(HABIT_METRIC_NOT_FOR_SCHOOL);
+    if (metric.schoolId !== schoolId) throw new BadRequestException(apiError('groups.habitNotForSchool'));
     return;
   }
-  if (await usesCustomHabitMetrics(prisma, schoolId)) throw new BadRequestException(HABIT_METRIC_NOT_FOR_SCHOOL);
+  if (await usesCustomHabitMetrics(prisma, schoolId)) throw new BadRequestException(apiError('groups.habitNotForSchool'));
 }

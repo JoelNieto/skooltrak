@@ -32,6 +32,7 @@ const scheduleTexts = () => import('./schedule/i18n/schedule.texts').then((m) =>
 const studentTexts = () => import('./students/i18n/student.texts').then((m) => m.STUDENT_TEXTS);
 const assignmentsTexts = () => import('./assignments/i18n/assignments.texts').then((m) => m.ASSIGNMENTS_TEXTS);
 const filesTexts = () => import('./files/i18n/files.texts').then((m) => m.FILES_TEXTS);
+const groupsTexts = () => import('./groups/i18n/groups.texts').then((m) => m.GROUPS_TEXTS);
 const quizzesTexts = () => import('./quizzes/i18n/quizzes.texts').then((m) => m.QUIZZES_TEXTS);
 const onboardingTexts = () => import('./onboarding/i18n/onboarding.texts').then((m) => m.ONBOARDING_TEXTS);
 const channelsTexts = () => import('./communication/i18n/channels.texts').then((m) => m.CHANNELS_TEXTS);
@@ -446,11 +447,15 @@ export const DASHBOARD_ROUTES: Route[] = [
         path: 'groups',
         canActivate: [permissionGuard('VIEW_CLASS_GROUPS')],
         loadComponent: () => import('./groups/groups'),
+        data: translatedTitle('nav.groups'),
+        ...withTexts(groupsTexts),
       },
       {
         path: 'groups/:id',
         canActivate: [permissionGuard('VIEW_CLASS_GROUPS')],
         loadComponent: () => import('./groups/group'),
+        data: translatedTitle('nav.groups'),
+        ...withTexts(groupsTexts),
       },
 
       {

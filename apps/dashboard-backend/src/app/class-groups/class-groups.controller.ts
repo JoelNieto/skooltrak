@@ -1,5 +1,6 @@
 import { FetchDataQueryDto } from '@/api-contracts';
 import { AuthenticatedRequest, AuthUserContext, BetterAuthGuard, Perm, PermissionsGuard, RequirePermissions } from '@/auth';
+import { apiError, errorText } from '@/auth/errors';
 import {
   BadRequestException,
   Body,
@@ -22,9 +23,9 @@ import { ClassGroupsService } from './class-groups.service';
 import { CreateClassGroupInput } from './dto/create-class-group.input';
 import { UpdateClassGroupInput } from './dto/update-class-group.input';
 
-export const GROUP_DENIED = 'El grupo no pertenece a tu organización';
-export const PLAN_MISMATCH = 'El plan de estudio no pertenece a la escuela del grupo';
-export const TEACHER_MISMATCH = 'El docente no pertenece a tu organización';
+export const GROUP_DENIED = errorText('access.groupDenied');
+export const PLAN_MISMATCH = errorText('groups.planMismatch');
+export const TEACHER_MISMATCH = errorText('groups.teacherMismatch');
 
 /**
  * Class groups. Reads need VIEW_CLASS_GROUPS, writes MANAGE_CLASS_GROUPS; everything stays in the
@@ -67,7 +68,7 @@ export class ClassGroupsController {
   @Get('by-organization/:organizationId')
   @ApiOperation({ summary: 'Class groups by organization' })
   async findAllByOrganizationId(@Req() req: AuthenticatedRequest, @Param('organizationId') organizationId: string) {
-    if (requireOrganization(req.user) !== organizationId) throw new ForbiddenException(GROUP_DENIED);
+    if (requireOrganization(req.user) !== organizationId) throw new ForbiddenException(apiError('access.groupDenied'));
     return this.ownOnly(req.user, await this.classGroupsService.findAllByOrganizationId(organizationId));
   }
 
@@ -82,8 +83,8 @@ export class ClassGroupsController {
   @ApiOperation({ summary: 'Class groups by course' })
   async findAllByCourseId(@Req() req: AuthenticatedRequest, @Param('courseId') courseId: string) {
     const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { organizationId: true } });
-    if (!course) throw new NotFoundException('Curso no encontrado');
-    if (course.organizationId !== requireOrganization(req.user)) throw new ForbiddenException(GROUP_DENIED);
+    if (!course) throw new NotFoundException(apiError('access.courseNotFound'));
+    if (course.organizationId !== requireOrganization(req.user)) throw new ForbiddenException(apiError('access.groupDenied'));
     return this.ownOnly(req.user, await this.classGroupsService.findAllByCourseId(courseId));
   }
 
@@ -92,7 +93,7 @@ export class ClassGroupsController {
   async findOne(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     const group = await this.groupInOrganization(req.user, id);
     const student = await this.viewerStudent(req.user);
-    if (student && student.classGroupId !== group.id) throw new ForbiddenException(GROUP_DENIED);
+    if (student && student.classGroupId !== group.id) throw new ForbiddenException(apiError('access.groupDenied'));
     return this.classGroupsService.findOne(group.id, student?.id);
   }
 
@@ -102,7 +103,7 @@ export class ClassGroupsController {
   async update(@Req() req: AuthenticatedRequest, @Body() updateClassGroupInput: UpdateClassGroupInput) {
     const group = await this.groupInOrganization(req.user, updateClassGroupInput.id);
     if (updateClassGroupInput.organizationId && updateClassGroupInput.organizationId !== group.organizationId) {
-      throw new ForbiddenException(GROUP_DENIED);
+      throw new ForbiddenException(apiError('access.groupDenied'));
     }
     const schoolId = updateClassGroupInput.schoolId ?? group.schoolId;
     if (schoolId !== group.schoolId) await assertSchoolInOrganization(this.prisma, req.user, schoolId);
@@ -129,7 +130,7 @@ export class ClassGroupsController {
       where: { userId: user.userId, organizationId: requireOrganization(user) },
       select: { id: true, classGroupId: true },
     });
-    if (!student) throw new ForbiddenException(GROUP_DENIED);
+    if (!student) throw new ForbiddenException(apiError('access.groupDenied'));
     return student;
   }
 
@@ -157,8 +158,8 @@ export class ClassGroupsController {
       where: { id },
       select: { id: true, organizationId: true, schoolId: true, studyPlanId: true },
     });
-    if (!group) throw new NotFoundException('Grupo no encontrado');
-    if (group.organizationId !== organizationId) throw new ForbiddenException(GROUP_DENIED);
+    if (!group) throw new NotFoundException(apiError('groups.notFound'));
+    if (group.organizationId !== organizationId) throw new ForbiddenException(apiError('access.groupDenied'));
     return group;
   }
 
@@ -170,11 +171,11 @@ export class ClassGroupsController {
   ): Promise<void> {
     if (input.studyPlanId) {
       const found = await this.prisma.studyPlan.count({ where: { id: input.studyPlanId, schoolId } });
-      if (!found) throw new BadRequestException(PLAN_MISMATCH);
+      if (!found) throw new BadRequestException(apiError('groups.planMismatch'));
     }
     if (input.teacherId) {
       const found = await this.prisma.teacher.count({ where: { id: input.teacherId, organizationId } });
-      if (!found) throw new BadRequestException(TEACHER_MISMATCH);
+      if (!found) throw new BadRequestException(apiError('groups.teacherMismatch'));
     }
   }
 }

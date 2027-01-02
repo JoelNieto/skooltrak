@@ -22,6 +22,8 @@ import { httpResource } from '@angular/common/http';
 import { toFetchQueryRecord } from '../core/fetch-query-params';
 import { PaginatedResponse } from '../core/pagination-meta';
 import Store from '../core/store';
+import { I18n } from '../core/i18n/i18n';
+import { GROUPS_TEXTS } from './i18n/groups.texts';
 
 type ClassGroupRow = {
   id: string;
@@ -48,21 +50,21 @@ type ClassGroupRow = {
     UiTableSkeleton,
     UiTableToolbar,
   ],
-  template: `<ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Grupos' }]" />
-    <h1 class="mb-4 text-2xl font-semibold">Grupos</h1>
+  template: `<ui-breadcrumbs [items]="[{ label: t('home'), link: '/' }, { label: t('title') }]" />
+    <h1 class="mb-4 text-2xl font-semibold">{{ t('title') }}</h1>
     <ui-table-panel>
-      <ui-table-toolbar label="Filtrar grupos">
-        <ui-table-search [query]="query" placeholder="Buscar grupo" />
-        <ui-table-count [total]="total()" one="grupo" other="grupos" />
+      <ui-table-toolbar [label]="t('list.filter')">
+        <ui-table-search [query]="query" [placeholder]="t('list.search')" />
+        <ui-table-count [total]="total()" [one]="t('list.one')" [other]="t('list.many')" />
       </ui-table-toolbar>
       <table uiTable [(sort)]="query.sort" [attr.aria-busy]="classGroupsResource.isLoading()">
         <thead>
           <tr>
-            <th uiSortHeader="name">Nombre</th>
-            <th uiSortHeader="teacher">Profesor</th>
-            <th uiSortHeader="studyPlan">Plan de estudio</th>
-            <th uiSortHeader="createdAt">Fecha de creación</th>
-            <th uiSortHeader="updatedAt">Fecha de actualización</th>
+            <th uiSortHeader="name">{{ t('list.name') }}</th>
+            <th uiSortHeader="teacher">{{ t('list.teacher') }}</th>
+            <th uiSortHeader="studyPlan">{{ t('list.studyPlan') }}</th>
+            <th uiSortHeader="createdAt">{{ t('list.createdAt') }}</th>
+            <th uiSortHeader="updatedAt">{{ t('list.updatedAt') }}</th>
           </tr>
         </thead>
         @switch (classGroupsList.phase()) {
@@ -90,7 +92,7 @@ type ClassGroupRow = {
                 @if (query.filtered()) {
                   <tr uiTableNoResults [columns]="5" (clear)="query.clear()"></tr>
                 } @else {
-                  <tr uiTableEmpty [columns]="5" icon="users" title="Aún no hay grupos"></tr>
+                  <tr uiTableEmpty [columns]="5" icon="users" [title]="t('list.empty')"></tr>
                 }
               }
             </tbody>
@@ -102,6 +104,7 @@ type ClassGroupRow = {
 })
 export default class Groups {
   private store = inject(Store);
+  protected readonly t = inject(I18n).area(GROUPS_TEXTS);
   public total = computed(() => this.classGroupsList.rows()?.meta.total ?? 0);
   protected readonly query = tableQuery({ sort: { active: 'name', direction: 'asc' } });
 

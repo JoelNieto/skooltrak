@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import Auth from '../auth/auth';
+import { provideI18n } from '../core/i18n/i18n';
 import GroupCourses from './group-courses';
 import GroupHome, { weekStartOf } from './group-home';
 import GroupStudents from './group-students';
@@ -39,6 +40,7 @@ describe('GroupHome', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideI18n(),
         { provide: Auth, useValue: { hasPermission: () => false } },
       ],
     }).compileComponents();
@@ -111,7 +113,7 @@ describe('GroupStudents', () => {
   it('searches by name or document, ignoring accents', async () => {
     await TestBed.configureTestingModule({
       imports: [GroupStudents],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideI18n()],
     }).compileComponents();
     const fixture = TestBed.createComponent(GroupStudents);
     fixture.componentRef.setInput('students', [
@@ -147,7 +149,7 @@ describe('GroupCourses', () => {
   it('shows each course with its code and teacher', async () => {
     await TestBed.configureTestingModule({
       imports: [GroupCourses],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideI18n()],
     }).compileComponents();
     const fixture = TestBed.createComponent(GroupCourses);
     fixture.componentRef.setInput('courses', [MAT]);

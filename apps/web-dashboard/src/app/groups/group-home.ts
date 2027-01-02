@@ -1,4 +1,4 @@
-import { Spinner, Formats } from '#/ui';
+import { Alert, Button, Formats, Spinner } from '#/ui';
 import type { ChannelDetail, ChannelSummary } from '@/shared';
 import { HttpParams, httpResource } from '@angular/common/http';
 import {
@@ -12,8 +12,11 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
 import { isValidId } from '../core/validators';
 import GroupSchedule from './group-schedule';
+import { GROUPS_TEXTS } from './i18n/groups.texts';
 import { weekDays } from './schedule-grid';
 import { todayWord } from '../core/formatting';
 
@@ -48,10 +51,10 @@ const sameDay = (a: Date, b: Date) =>
 @Component({
   selector: 'app-group-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GroupSchedule, RouterLink, Spinner],
+  imports: [Alert, Button, GroupSchedule, RouterLink, Spinner],
   template: `
     <div class="flex flex-col gap-6">
-      <section aria-label="Horario" class="rounded-2xl border border-line bg-surface-1 p-6">
+      <section [attr.aria-label]="t('overview.schedule')" class="rounded-2xl border border-line bg-surface-1 p-6">
         <app-group-schedule [id]="groupId()" [groupName]="groupName()" />
       </section>
 
@@ -63,15 +66,22 @@ const sameDay = (a: Date, b: Date) =>
           <div class="flex items-center justify-between gap-2">
             <div class="flex flex-col gap-0.5">
               <h3 id="group-home-due" class="font-display text-lg font-medium text-ink-strong">
-                Entregas de la semana
+                {{ t('overview.due') }}
               </h3>
               <p class="text-sm text-ink-muted">{{ rangeLabel() }}</p>
             </div>
-            <a class="text-sm font-semibold text-action hover:underline" routerLink="/assignments">Todas</a>
+            <a class="text-sm font-semibold text-action hover:underline" routerLink="/assignments">{{ t('overview.all') }}</a>
           </div>
           @if (dueResource.isLoading() && !dueResource.hasValue()) {
             <div class="flex items-center gap-2 text-sm text-ink-muted">
-              <span uiSpinner size="sm"></span>Cargando...
+              <span uiSpinner size="sm"></span>{{ t('loading') }}
+            </div>
+          } @else if (dueResource.error()) {
+            <div uiAlert tone="danger" role="alert">
+              <span>{{ t('overview.dueFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="dueResource.reload()">
+                {{ t('retry') }}
+              </button>
             </div>
           } @else {
             <ul class="flex flex-col">
@@ -93,7 +103,7 @@ const sameDay = (a: Date, b: Date) =>
                   </a>
                 </li>
               } @empty {
-                <li class="py-2 text-sm text-ink-muted">Nada que entregar esta semana.</li>
+                <li class="py-2 text-sm text-ink-muted">{{ t('overview.nothingDue') }}</li>
               }
             </ul>
           }
@@ -105,10 +115,12 @@ const sameDay = (a: Date, b: Date) =>
         >
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <h3 id="group-home-channel" class="font-display text-lg font-medium text-ink-strong">Canal del grupo</h3>
+              <h3 id="group-home-channel" class="font-display text-lg font-medium text-ink-strong">
+                {{ t('overview.channel') }}
+              </h3>
               @if (channel()?.unread; as unread) {
                 <span class="rounded-full bg-new px-2 py-0.5 text-xs font-semibold text-new-content"
-                  >{{ unread }} {{ unread === 1 ? 'nuevo' : 'nuevos' }}</span
+                  >{{ t(unread === 1 ? 'overview.newOne' : 'overview.newMany', { count: unread }) }}</span
                 >
               }
             </div>
@@ -116,11 +128,22 @@ const sameDay = (a: Date, b: Date) =>
               <a
                 class="text-sm font-semibold text-action hover:underline"
                 [routerLink]="['/communication/channels', ch.id]"
-                >Abrir</a
+                >{{ t('overview.open') }}</a
               >
             }
           </div>
-          @if (channel()) {
+          @if (channelsLoading()) {
+            <div class="flex items-center gap-2 text-sm text-ink-muted">
+              <span uiSpinner size="sm"></span>{{ t('loading') }}
+            </div>
+          } @else if (channelFailed()) {
+            <div uiAlert tone="danger" role="alert">
+              <span>{{ t('overview.channelFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="reloadChannel()">
+                {{ t('retry') }}
+              </button>
+            </div>
+          } @else if (channel()) {
             @for (post of posts(); track post.id) {
               <div class="flex gap-2.5">
                 <span
@@ -136,10 +159,10 @@ const sameDay = (a: Date, b: Date) =>
                 </div>
               </div>
             } @empty {
-              <p class="text-sm text-ink-muted">Aún no hay publicaciones.</p>
+              <p class="text-sm text-ink-muted">{{ t('overview.noPosts') }}</p>
             }
           } @else {
-            <p class="text-sm text-ink-muted">Este grupo aún no tiene un canal.</p>
+            <p class="text-sm text-ink-muted">{{ t('overview.noChannel') }}</p>
           }
         </section>
       </div>
@@ -148,6 +171,7 @@ const sameDay = (a: Date, b: Date) =>
 })
 export default class GroupHome {
   protected readonly formats = inject(Formats);
+  protected readonly t = inject(I18n).area(GROUPS_TEXTS);
   readonly groupId = input.required<string>();
   readonly groupName = input('');
   readonly schoolId = input<string>();
@@ -192,18 +216,18 @@ export default class GroupHome {
     const formats = this.formats.current();
     const day = weekDays(formats)[(date.getDay() + 6) % 7].short;
     if (now && sameDay(date, now)) return { label: `${day} · ${todayWord(formats)}`, soon: true };
-    if (now && sameDay(date, new Date(now.getTime() + DAY_MS))) return { label: `${day} · Mañana`, soon: true };
+    if (now && sameDay(date, new Date(now.getTime() + DAY_MS))) return { label: `${day} · ${this.t('overview.tomorrow')}`, soon: true };
     return { label: `${day} ${date.getDate()}`, soon: false };
   }
 
   protected readonly due = computed(() =>
-    (this.dueResource.value() ?? []).map((d) => {
+    (loaded(this.dueResource) ?? []).map((d) => {
       const date = new Date(d.date);
       const t = d.assignment.teacher;
       return {
         ...d,
         course: d.assignment.course.name,
-        teacher: t ? `${t.firstName} ${t.fatherName}` : 'Sin docente',
+        teacher: t ? `${t.firstName} ${t.fatherName}` : this.t('noTeacher'),
         ...this.dueLabel(date),
       };
     }),
@@ -216,7 +240,7 @@ export default class GroupHome {
   });
   protected readonly channel = computed(
     () =>
-      (this.#channelsResource.value() ?? []).find(
+      (loaded(this.#channelsResource) ?? []).find(
         (c) => c.scope === 'CLASS_GROUP' && c.classGroupId === this.groupId() && !c.archived,
       ) ?? null,
   );
@@ -224,8 +248,25 @@ export default class GroupHome {
     const id = this.channel()?.id;
     return id ? `/api/v1/communication/channels/${id}` : undefined;
   });
+  protected readonly channelsLoading = computed(
+    () =>
+      (this.#channelsResource.isLoading() && !this.#channelsResource.value().length && !this.channelFailed()) ||
+      (this.#channelDetail.isLoading() && !this.#channelDetail.hasValue()),
+  );
+  /** A refusal means there is no channel for this person to read, so there is nothing to retry. */
+  protected readonly channelFailed = computed(() =>
+    [this.#channelsResource.error(), this.#channelDetail.error()].some(
+      (error) => !!error && (error as { status?: number }).status !== 403,
+    ),
+  );
+
+  protected reloadChannel() {
+    this.#channelsResource.reload();
+    this.#channelDetail.reload();
+  }
+
   protected readonly posts = computed(() => {
-    const posts = this.#channelDetail.value()?.posts ?? [];
+    const posts = loaded(this.#channelDetail)?.posts ?? [];
     const now = this.now();
     const member = this.channel()?.role !== 'MANAGER';
     return [...posts]
@@ -236,7 +277,7 @@ export default class GroupHome {
         return {
           id: p.id,
           body: p.body,
-          author: p.author?.name ?? 'Escuela',
+          author: p.author?.name ?? this.t('overview.school'),
           unread: member && !p.readAt,
           time:
             now && sameDay(created, now)

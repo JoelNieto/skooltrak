@@ -8,6 +8,7 @@ import { FAMILY_ERRORS } from './family';
 import { FILE_ERRORS } from './files';
 import { FINANCE_ERRORS } from './finance';
 import { GRADE_ERRORS } from './grades';
+import { GROUP_ERRORS } from './groups';
 import { ONBOARDING_ERRORS } from './onboarding';
 import { STORE_ERRORS } from './store';
 import type { ErrorNamespace } from './types';
@@ -30,6 +31,7 @@ export const ERROR_CATALOG = {
   files: FILE_ERRORS,
   finance: FINANCE_ERRORS,
   grades: GRADE_ERRORS,
+  groups: GROUP_ERRORS,
   onboarding: ONBOARDING_ERRORS,
   store: STORE_ERRORS,
   users: USER_ERRORS,

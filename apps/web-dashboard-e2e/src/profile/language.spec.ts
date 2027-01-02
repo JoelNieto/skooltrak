@@ -107,10 +107,10 @@ test.describe('Choose my language (LOC-001-S01)', () => {
     await chooseEnglish(page);
 
     await expect(page.getByText(IN_PROGRESS)).toBeVisible();
-    // Groups isn't translated yet.
-    await menu(page, 'Main menu').getByRole('link', { name: 'Groups' }).click();
-    await expect(page).toHaveURL(/\/groups$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Grupos' })).toBeVisible();
+    // The students list isn't translated yet.
+    await menu(page, 'Main menu').getByRole('link', { name: 'Students' }).click();
+    await expect(page).toHaveURL(/\/students$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Alumnos' })).toBeVisible();
   });
 
   test('goes back to the organization language @FR-LOC-001.4', async ({ page, request }) => {

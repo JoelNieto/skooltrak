@@ -1,8 +1,8 @@
 import {
   AppDatePipe,
+  Badge,
   Button,
   Confirmation,
-  Formats,
   Toast,
   UiField,
   UiFilterChip,
@@ -38,6 +38,7 @@ import { PaginatedResponse } from '../core/pagination-meta';
 import Store from '../core/store';
 import { QUIZZES_TEXTS } from './i18n/quizzes.texts';
 import { quizCopier } from './quiz-copy';
+import { quizCounts } from './quiz-counts';
 import { CourseOption, courseLabel } from './quiz-course-combobox';
 import { QUIZ_STATES } from './quiz-schedule-state';
 import { QuizStateBadge } from './quiz-state-badge';
@@ -64,6 +65,7 @@ export function quizQuery({ inAddress }: { inAddress: boolean }) {
   selector: 'app-quiz-table',
   imports: [
     AppDatePipe,
+    Badge,
     Button,
     QuizStateBadge,
     RouterLink,
@@ -175,20 +177,25 @@ export function quizQuery({ inAddress }: { inAddress: boolean }) {
                       [routerLink]="['/quizzes', quiz.id]"
                       >{{ quiz.title }}</a
                     >
+                    @if (quiz.shared) {
+                      <span uiBadge size="sm" class="ml-2 align-middle whitespace-nowrap" data-testid="quiz-shared-mark">
+                        {{ t('list.shared') }}
+                      </span>
+                    }
                     <div class="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted sm:hidden">
                       @if (!courseId()) {
                         <span>{{ quiz.course.name }}</span>
                       }
-                      <span>{{ questionsText(quiz.questionCount) }}</span>
-                      <span>{{ pointsText(quiz.totalPoints) }}</span>
+                      <span>{{ counts.questions(quiz.questionCount) }}</span>
+                      <span>{{ counts.points(quiz.totalPoints) }}</span>
                       <app-quiz-state-badge size="sm" [state]="quiz.state" />
                     </div>
                   </td>
                   @if (!courseId()) {
                     <td class="max-sm:hidden">{{ quiz.course.name }}</td>
                   }
-                  <td class="max-sm:hidden">{{ number(quiz.questionCount) }}</td>
-                  <td class="max-sm:hidden">{{ number(quiz.totalPoints) }}</td>
+                  <td class="max-sm:hidden">{{ counts.number(quiz.questionCount) }}</td>
+                  <td class="max-sm:hidden">{{ counts.number(quiz.totalPoints) }}</td>
                   <td class="max-sm:hidden"><app-quiz-state-badge [state]="quiz.state" /></td>
                   <td class="whitespace-nowrap max-sm:hidden">{{ quiz.updatedAt | appDate: 'dateTime' }}</td>
                   <td class="text-right">
@@ -236,9 +243,9 @@ export class QuizTable {
   readonly #router = inject(Router);
   readonly #toast = inject(Toast);
   readonly #confirmation = inject(Confirmation);
-  readonly #formats = inject(Formats);
   protected readonly t = inject(I18n).area(QUIZZES_TEXTS);
   readonly #copy = quizCopier();
+  protected readonly counts = quizCounts();
 
   readonly query = input.required<ReturnType<typeof quizQuery>>();
   /** Only this course's quizzes: no course column, filter or chip. */
@@ -278,18 +285,6 @@ export class QuizTable {
     const id = this.query().filters.courseId();
     return this.courseOptions().find((c) => c.id === id)?.label ?? this.list.rows()?.data[0]?.course.name ?? '…';
   });
-
-  protected number(value: number): string {
-    return this.#formats.current().number(value);
-  }
-
-  protected questionsText(count: number): string {
-    return this.t(count === 1 ? 'count.oneQuestion' : 'count.manyQuestions', { count: this.number(count) });
-  }
-
-  protected pointsText(points: number): string {
-    return this.t(points === 1 ? 'count.onePoint' : 'count.manyPoints', { count: this.number(points) });
-  }
 
   protected filterCourse(event: Event): void {
     this.query().filters.courseId.set((event.target as HTMLSelectElement).value);

@@ -195,6 +195,7 @@ import type {
   QuizResults,
   QuizToGrade,
   QuizzesControllerFindAllParams,
+  QuizzesControllerFindSharedParams,
   QuizzesControllerResultsParams,
   QuizzesControllerToGradeParams,
   ReasonInput,
@@ -226,6 +227,8 @@ import type {
   SetPhotoInput,
   SetStoreEnabledInput,
   ShareFileInput,
+  SharedQuizDetail,
+  SharedQuizListPage,
   SignUpInput,
   SlugAvailability,
   StartDirectInput,
@@ -10918,6 +10921,76 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
+ * @summary Quizzes other teachers of the school shared (FR-ACA-004.24)
+ */
+ quizzesControllerFindShared<TData = SharedQuizListPage>(params?: QuizzesControllerFindSharedParams, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerFindShared<TData = SharedQuizListPage>(params?: QuizzesControllerFindSharedParams, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerFindShared<TData = SharedQuizListPage>(params?: QuizzesControllerFindSharedParams, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerFindShared<TData = SharedQuizListPage>(
+    params?: QuizzesControllerFindSharedParams, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({...params, ...options?.params}, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/shared`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,}
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/shared`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,}
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/quizzes/shared`,{
+    ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+        params: filteredParams,}
+    );
+  }
+
+/**
+ * @summary A shared quiz to read, with its answer key (FR-ACA-004.24, BR .21)
+ */
+ quizzesControllerFindOneShared<TData = SharedQuizDetail>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
+ quizzesControllerFindOneShared<TData = SharedQuizDetail>(id: string, options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+ quizzesControllerFindOneShared<TData = SharedQuizDetail>(id: string, options?: HttpClientResponseOptions): Observable<AngularHttpResponse<TData>>;
+  quizzesControllerFindOneShared<TData = SharedQuizDetail>(
+    id: string, options?: HttpClientObserveOptions): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/shared/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }
+    );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(
+      `/api/v1/quizzes/shared/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }
+    );
+    }
+
+    return this.http.get<TData>(
+      `/api/v1/quizzes/shared/${id}`,{
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      }
+    );
+  }
+
+/**
  * @summary A quiz with its questions and answer key
  */
  quizzesControllerFindOne<TData = QuizDetail>(id: string, options?: HttpClientBodyOptions): Observable<TData>;
@@ -11506,7 +11579,7 @@ if(coursesControllerUploadCoverBody.file !== undefined) {
   }
 
 /**
- * @summary Copy a quiz, as a draft, to a course (FR-ACA-004.5)
+ * @summary Copy a quiz of one’s own or a shared one, as a private draft, to a course (FR-ACA-004.5, .24)
  */
  quizzesControllerCopy<TData = QuizDetail>(id: string,
     copyQuizInput: CopyQuizInput, options?: HttpClientBodyOptions): Observable<TData>;

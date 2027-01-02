@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Shipped (S01–S09 on `main`, 2027-01-01) |
+| **Status** | Shipped (S01–S09 on `main`, 2027-01-01; S10 in #312) |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)); scores can go to the ASM gradebook |
 | **Owner** | — |
 | **Last updated** | 2027-01-01 |
@@ -42,7 +42,8 @@ No new permission keys.
 - **FR-ACA-004.2**: A teacher creates a quiz with a title, a course, optional instructions and at least one question. It is saved as a **draft** at any point, even incomplete.
 - **FR-ACA-004.3**: A teacher adds questions of four types: **single choice**, **multiple choice**, **true or false** and **written answer**. Each has a text, a number of points and, for closed questions, its options and the correct ones. Questions and options can be reordered and removed, and questions copied.
 - **FR-ACA-004.4**: A teacher sees a **preview** of the quiz exactly as a student will, without creating an attempt.
-- **FR-ACA-004.5**: A teacher copies a quiz, to the same course or another one they teach. The copy is a draft with no schedule and no results (Q7).
+- **FR-ACA-004.5**: A teacher copies a quiz, to the same course or another one they teach. The copy is a draft with no schedule and no results.
+- **FR-ACA-004.24**: A teacher **shares** a quiz with the teachers of its school *(decided 2027-01-01, Q7)*. A quiz is private until they do, and they can stop sharing at any time. The other teachers find it in **Compartidos en el colegio**, with its title, course, teacher, number of questions, total points and the date it was shared, the newest first. They open it to read the instructions, the questions and the right answers, and copy it to one of their courses (BR .21).
 
 **Scheduling**
 - **FR-ACA-004.6**: A teacher schedules a quiz for one or more class groups of the course. Each group has its own opening and closing time. An optional time limit in minutes applies to the whole quiz.
@@ -102,13 +103,21 @@ No new permission keys.
 - **BR-ACA-004.18**: **A student who didn't take it** *(decided 2026-12-30, Q3)*: no score. The cell stays empty and the teacher decides, in the gradebook, on a grade or *Exento*.
 
 **Access**
-- **BR-ACA-004.19**: Every read and write is limited to the caller's organization and to the scope in section 2. A teacher only reaches the quizzes of courses they teach; a student only the quizzes scheduled for their group, and only their own attempt. Anything else answers `404 Quiz no encontrado`.
+- **BR-ACA-004.19**: Every read and write is limited to the caller's organization and to the scope in section 2. A teacher only reaches the quizzes of courses they teach; a student only the quizzes scheduled for their group, and only their own attempt. Anything else answers `404 Quiz no encontrado`. The only exception is a shared quiz (BR .21).
 - **BR-ACA-004.20**: **Text with format.** Instructions and questions accept the editor's formats only; the API removes everything else before saving. Options and written answers are plain text.
+- **BR-ACA-004.21**: **Sharing** *(decided 2027-01-01, Q7)*.
+  - Private by default: a new quiz is private, and so is a copy, even of a shared quiz. Quizzes written before this rule stay private.
+  - Who works on the quiz decides: the teacher of its course, or an administrator. Any saved quiz can be shared, complete or not, scheduled or not.
+  - It reaches the teachers who teach a course at the quiz's school now and have `MANAGE_QUIZZES`. Nobody else: not another school of the organization, not students, not guardians. Administrators already see every quiz.
+  - They see the quiz as it was last saved: title, instructions, course, teacher, time limit, way of showing the questions, and the questions with their points, options and right answers. Never its groups, times, students, answers, results or what it does in the gradebook.
+  - They can only read it and copy it. Any other request answers `404 Quiz no encontrado`, as for a quiz that isn't shared.
+  - The copy belongs to whoever made it. Changing the original, deleting it or no longer sharing it doesn't touch the copies already made.
+  - Moving a quiz to a course of another school makes it private again.
 
 ## 5. Data
 The current tables are reshaped, not carried along:
 
-- **`Quiz`** keeps its id, title, `details` (instructions), course, teacher and organization. New: `timeLimitMinutes Int?`, `oneAtATime Boolean @default(false)` (FR .23), `counts Boolean`, `bucketId String?`, `periodId String?`, `showAnswers Boolean`, `archivedAt DateTime?`.
+- **`Quiz`** keeps its id, title, `details` (instructions), course, teacher and organization. New: `timeLimitMinutes Int?`, `oneAtATime Boolean @default(false)` (FR .23), `counts Boolean`, `bucketId String?`, `periodId String?`, `showAnswers Boolean`, `archivedAt DateTime?`, `sharedAt DateTime?` (FR .24; empty while private).
 - **`QuizQuestion`**: new `position Int`; `value` becomes `points Decimal(5,1)?`, empty until the teacher sets it; `timeLimit` per question goes away; the type `MATCH` goes away. **`QuizQuestionOption`**: new `position Int`.
 - **`QuizSchedule`**: `opensAt`, `closesAt`, `resultsPublishedAt`, `resultsPublishedById`; `published` goes away; `@@unique([quizId, classGroupId])`.
 - **`QuizAttempt`** replaces `QuizSubmission`: quiz, schedule, student, `number Int`, `startedAt`, `deadlineAt`, `submittedAt?`, `autoSubmitted Boolean`, `score Decimal?`; `@@unique([quizId, studentId, number])`.
@@ -127,6 +136,7 @@ The current tables are reshaped, not carried along:
 | `POST /api/v1/quizzes` · `PATCH`, `DELETE /api/v1/quizzes/:id` | Create, save, delete | `MANAGE_QUIZZES` | .2 .3 |
 | `GET /api/v1/quizzes/:id` | Quiz with its answer key (staff) | `MANAGE_QUIZZES` | .2 .4 |
 | `POST /api/v1/quizzes/:id/copy` · `/archive` | Copy, archive | `MANAGE_QUIZZES` | .5 |
+| `GET /api/v1/quizzes/shared` · `GET /api/v1/quizzes/shared/:id` | The quizzes shared at the caller's schools; one of them, to read | `MANAGE_QUIZZES` | .24 |
 | `PUT /api/v1/quizzes/:id/schedules` · `DELETE /api/v1/quizzes/:id/schedules/:classGroupId` | Schedule one or more groups; remove one | `MANAGE_QUIZZES` | .6 .7 |
 | `GET /api/v1/quizzes/:id/results?classGroupId=` | Results and progress | `MANAGE_QUIZZES` | .15 |
 | `GET /api/v1/quizzes/:id/to-grade?questionId=` · `PATCH /api/v1/quiz-answers/:id` | Grade answers | `MANAGE_QUIZZES` | .14 .16 |
@@ -159,7 +169,8 @@ The student's endpoints are separate from the teacher's, so the answer key never
 - Taking a quiz inside the mobile app, and working with no connection at all.
 - Watching the student: camera, blocked browser, detection of other tabs.
 - Matching questions, several attempts for everyone, a time limit per question, partial points in multiple choice.
-- A shared question bank, importing questions, and questions written by AI.
+- A shared question bank, importing questions, and questions written by AI. Sharing is by whole quizzes (FR .24).
+- Several teachers editing the same quiz, and sharing with chosen colleagues or with other schools of the organization.
 - Keys for quizzes (`Q-…`, ACA-003 Q5).
 - The assignment type *Quiz* stays: it is for one done on paper or in class.
 
@@ -170,10 +181,9 @@ The student's endpoints are separate from the teacher's, so the answer key never
 - [x] **Q4: Matching questions.** **Decided 2026-12-30:** out of this release; added if teachers ask.
 - [x] **Q8: All the questions or one at a time.** **Decided 2026-12-31:** the teacher chooses for each quiz (FR .23).
 
-**With a default that holds unless changed:**
-- [ ] **Q5: Quizzes already written.** Default: they stay as drafts (section 5).
-- [ ] **Q6: Guardians.** Default: they see the grade when the quiz counts, as with any other, and not the quiz itself.
-- [ ] **Q7: Reuse.** Default: a teacher copies their own quizzes; sharing with colleagues comes later.
+- [x] **Q5: Quizzes already written.** **Confirmed 2027-01-01:** they stay as drafts (section 5).
+- [x] **Q6: Guardians.** **Confirmed 2027-01-01:** they see the grade when the quiz counts, as with any other, and not the quiz itself.
+- [x] **Q7: Reuse.** **Decided 2027-01-01:** a teacher can share a quiz with the teachers of its school, who can see it and copy it. Private by default (FR .24, BR .21). Before, a teacher could only copy their own.
 
 ## 11. Slices
 Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA-004.x`.
@@ -189,3 +199,4 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 | [ACA-004-S07](../slices/ACA-004-S07-gradebook.md) | Scores to the gradebook, and sending again | .18 .19 | Done (#300) |
 | [ACA-004-S08](../slices/ACA-004-S08-homes-notifications.md) | Homes, *Pendientes*, course tab and notifications | .20 .21 | Done (#301) |
 | [ACA-004-S09](../slices/ACA-004-S09-another-chance.md) | Another chance or more time for one student | .22 | Done (#302) |
+| [ACA-004-S10](../slices/ACA-004-S10-share-a-quiz.md) | Share a quiz with the teachers of the school | .24 | Done (#312) |

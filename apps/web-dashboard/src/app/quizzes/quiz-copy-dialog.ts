@@ -14,7 +14,7 @@ import { cutTitle } from './quiz-editor-state';
 export type QuizCopyData = {
   id: string;
   title: string;
-  /** The course chosen at first. */
+  /** The course chosen at first; '' for none, as when the quiz is another teacher's. */
   courseId: string;
   course: QuizCourseRef | null;
   /** From the editor: whether it has unsaved changes, and how to save them first. */
@@ -32,7 +32,11 @@ export type QuizCopyData = {
         <input uiInput type="text" class="w-full max-sm:h-11" data-field="copy-title" [formField]="copyForm.title" />
       </ui-field>
       <ui-field [label]="t('editor.course')" [field]="copyForm.courseId" required>
-        <app-quiz-course-combobox [course]="data().course" [formField]="copyForm.courseId" />
+        <app-quiz-course-combobox
+          [course]="data().course"
+          [formField]="copyForm.courseId"
+          (only)="chooseOnlyCourse($event)"
+        />
       </ui-field>
       @if (error()) {
         <div uiAlert tone="danger">{{ error() }}</div>
@@ -74,6 +78,11 @@ export class QuizCopyDialog implements OnInit {
   ngOnInit(): void {
     const { title, courseId } = this.data();
     this.#model.set({ title: cutTitle(this.t('copy.defaultTitle', { title })), courseId });
+  }
+
+  /** As in the editor: a teacher with one course has it chosen. */
+  protected chooseOnlyCourse(courseId: string): void {
+    this.#model.update((m) => (m.courseId ? m : { ...m, courseId }));
   }
 
   protected async copy(): Promise<void> {

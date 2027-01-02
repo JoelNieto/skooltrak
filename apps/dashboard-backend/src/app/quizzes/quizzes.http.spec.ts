@@ -29,6 +29,8 @@ const PEOPLE = {
   'u-ana': ['TEACHER', ['MANAGE_QUIZZES', 'VIEW_QUIZZES']],
   'u-student': ['STUDENT', ['VIEW_QUIZZES']],
   'u-beto': ['TEACHER', ['MANAGE_QUIZZES', 'VIEW_QUIZZES']],
+  'u-carla': ['TEACHER', ['MANAGE_QUIZZES', 'VIEW_QUIZZES', 'MANAGE_GRADES']],
+  'u-guardian': ['PARENT', ['VIEW_QUIZZES']],
 } as const;
 
 const authPrisma = {
@@ -588,6 +590,114 @@ describe('/v1/quizzes over HTTP (ACA-004-S01)', () => {
       expect(inSpanish.body.message).toContain(es);
       expect((await give(change, { language: 'en' })).body.message).toContain(en);
       expect(store.rows().extensions).toEqual([]);
+    });
+  });
+
+  describe('sharing a quiz with the school (ACA-004-S10) @FR-ACA-004.24', () => {
+    const asCarla = { user: 'u-carla' };
+    const notFound = { status: 404, body: { message: 'Quiz no encontrado' } };
+
+    beforeAll(() => {
+      // A colleague of Ana at her school.
+      store.rows().courses.push({
+        id: 'C4',
+        name: 'Arte 7',
+        organizationId: 'org-1',
+        schoolId: 'SCH1',
+        teacherId: 't-carla',
+        studyPlanId: 'P1',
+      });
+      const past = new Date('2020-01-10T14:00:00Z');
+      store.seed({ id: 'shared-q', title: 'Compartible', sharedAt: new Date('2027-01-02T12:00:00Z') });
+      store.seedQuestion({ id: 'sq', quizId: 'shared-q', type: 'TEXT', question: '<p>a</p>', points: 2, position: 0 });
+      store.seedSchedule({ quizId: 'shared-q', classGroupId: 'GA', opensAt: past, closesAt: past });
+      store.seedAttempt({ id: 'shared-at', quizId: 'shared-q', submittedAt: past });
+      store.rows().answers.push({
+        id: 'shared-an',
+        attemptId: 'shared-at',
+        questionId: 'sq',
+        text: 'x',
+        optionIds: [],
+        points: null,
+      });
+    });
+
+    it('lists and reads it with no more than a colleague may see', async () => {
+      const list = await call('GET', '/shared?search=compartible&schoolId=SCH1', undefined, asCarla);
+      expect(list).toMatchObject({ status: 200, body: { meta: { total: 1 } } });
+      expect(Object.keys(list.body.data[0]).sort()).toEqual(
+        ['course', 'id', 'questionCount', 'sharedAt', 'teacher', 'title', 'totalPoints'],
+      );
+      const read = await call('GET', '/shared/shared-q', undefined, asCarla);
+      expect(read.status).toBe(200);
+      expect(Object.keys(read.body).sort()).toEqual(
+        ['course', 'details', 'id', 'oneAtATime', 'questions', 'sharedAt', 'teacher', 'timeLimitMinutes', 'title'],
+      );
+    });
+
+    it('answers 404 to a colleague on every other request about it', async () => {
+      const version = 'x';
+      const requests: [string, string, object?][] = [
+        ['GET', '/shared-q'],
+        ['PATCH', '/shared-q', { title: 'Mío', shared: false }],
+        ['DELETE', '/shared-q'],
+        ['PUT', '/shared-q/schedules', { classGroupIds: ['GA'], opensAt: '2098-01-12T08:00', closesAt: '2098-01-12T09:00' }],
+        ['DELETE', '/shared-q/schedules/GA'],
+        ['GET', '/shared-q/results'],
+        ['GET', '/shared-q/attempts/shared-at'],
+        ['GET', '/shared-q/to-grade'],
+        ['POST', '/shared-q/questions/sq/key/preview', { correctOptionIds: [] }],
+        ['PUT', '/shared-q/questions/sq/key', { correctOptionIds: [] }],
+        ['POST', '/shared-q/schedules/GA/publish'],
+        ['DELETE', '/shared-q/schedules/GA/publish'],
+        [
+          'POST',
+          '/shared-q/extensions',
+          { classGroupId: 'GA', studentId: 's-sara', number: 2, closesAt: null, extraMinutes: 5, reason: 'Faltó' },
+        ],
+        ['DELETE', '/shared-q/extensions/x'],
+        ['GET', '/shared-q/gradebook'],
+        ['PATCH', '/shared-q/gradebook', { counts: false }],
+        ['POST', '/shared-q/gradebook', { cells: [{ studentId: 's-sara', grade: 5, version: null }] }],
+      ];
+      const before = JSON.stringify(store.rows());
+      for (const [method, path, body] of requests) {
+        expect([method, path, await call(method, path, body, asCarla)]).toMatchObject([method, path, notFound]);
+      }
+      const graded = await fetch(`${baseUrl}/v1/quiz-answers/shared-an`, {
+        method: 'PATCH',
+        headers: {
+          authorization: `Bearer ${jwt.sign({ userId: 'u-carla' }, 'test-secret')}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ points: 1, version }),
+      });
+      expect(graded.status).toBe(404);
+      expect(JSON.stringify(store.rows())).toBe(before);
+    });
+
+    it('is refused to a student and a guardian, on the list, the quiz and a copy', async () => {
+      for (const user of ['u-student', 'u-guardian']) {
+        expect((await call('GET', '/shared', undefined, { user })).status).toBe(403);
+        expect((await call('GET', '/shared/shared-q', undefined, { user })).status).toBe(403);
+        expect((await call('POST', '/shared-q/copy', { title: 'x', courseId: 'C4' }, { user })).status).toBe(403);
+      }
+    });
+
+    it('is copied by a colleague, and gone once its teacher stops sharing it', async () => {
+      const made = await call('POST', '/shared-q/copy', { title: 'Copia', courseId: 'C4' }, asCarla);
+      expect(made).toMatchObject({ status: 201, body: { shared: false, course: { id: 'C4' } } });
+
+      expect(await call('PATCH', '/shared-q', { shared: false })).toMatchObject({ status: 200, body: { shared: false } });
+      expect(await call('GET', '/shared/shared-q', undefined, asCarla)).toMatchObject(notFound);
+      expect(await call('POST', '/shared-q/copy', { title: 'x', courseId: 'C4' }, asCarla)).toMatchObject(notFound);
+      expect(await call('GET', `/${made.body.id}`, undefined, asCarla)).toMatchObject({ status: 200 });
+    });
+
+    it('takes only a yes or no', async () => {
+      for (const shared of [null, 'true', 1]) {
+        expect([shared, (await call('PATCH', '/shared-q', { shared })).status]).toEqual([shared, 400]);
+      }
     });
   });
 });

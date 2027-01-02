@@ -99,7 +99,7 @@ describe('Quizzes, the list @FR-ACA-004.1', () => {
         provideHttpClient(withInterceptors([languageInterceptor])),
         provideHttpClientTesting(),
         { provide: Store, useValue: { currentSchoolId: signal('s1') } },
-        { provide: Auth, useValue: { hasPermission: (p: string) => p !== 'MANAGE_QUIZZES' || manage, isStudent: () => student } },
+        { provide: Auth, useValue: { hasPermission: (p: string) => p !== 'MANAGE_QUIZZES' || manage, isStudent: () => student, isAdmin: () => false } },
         { provide: Toast, useValue: toast },
         { provide: Confirmation, useValue: { confirm } },
       ],

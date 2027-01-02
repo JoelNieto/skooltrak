@@ -127,6 +127,11 @@ class QuizContentInput {
   @IsBoolean()
   showAnswers?: boolean;
 
+  @ApiPropertyOptional({ description: 'Whether the teachers of the school may read and copy it (BR .21)' })
+  @Sent()
+  @IsBoolean()
+  shared?: boolean;
+
   @ApiPropertyOptional({ type: () => [QuizQuestionInput], description: 'The whole list, in order' })
   @Sent()
   @IsArray()

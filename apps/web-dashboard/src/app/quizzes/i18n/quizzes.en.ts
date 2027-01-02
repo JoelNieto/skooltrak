@@ -82,6 +82,7 @@ export const quizzesEn: typeof quizzesEs = {
     reopenConfirm: 'Schedule anyway',
   },
   list: {
+    shared: 'Shared',
     filter: 'Filter quizzes',
     search: 'Search by title or course',
     searchTitle: 'Search by title',
@@ -393,6 +394,21 @@ export const quizzesEn: typeof quizzesEs = {
     previewFailed: 'Couldn’t work out what changes',
     failed: 'Couldn’t change the right answer',
   },
+  shared: {
+    tabs: 'Quiz lists',
+    mine: 'My quizzes',
+    tab: 'Shared at school',
+    search: 'Search by title, course or teacher',
+    teacher: 'Teacher',
+    date: 'Shared on',
+    open: 'Open',
+    empty: 'No one has shared a quiz yet',
+    by: 'Shared by {{ teacher }}',
+    written: 'The student writes the answer and the teacher grades it.',
+    copy: 'Copy to one of my courses',
+    back: 'Back to shared quizzes',
+    notFound: 'This quiz doesn’t exist or is no longer shared',
+  },
   count: {
     oneQuestion: '{{ count }} question',
     manyQuestions: '{{ count }} questions',
@@ -512,6 +528,9 @@ export const quizzesEn: typeof quizzesEs = {
     charsFull: 'You’ve reached the limit of {{ max }} characters',
   },
   editor: {
+    share: 'Share with the school’s teachers',
+    shareHint:
+      'They’ll be able to see the questions with the right answers and copy the quiz. They won’t see your students or their results.',
     save: 'Save',
     saved: 'Quiz saved',
     saveFailed: 'Couldn’t save the quiz',

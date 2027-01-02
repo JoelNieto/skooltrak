@@ -2032,8 +2032,9 @@ async function seedEnglishGradebook(
     },
   });
   const group = await prisma.classGroup.create({
-    data: { name: fx.group, organizationId, schoolId, studyPlanId: studyPlan.id, active: true },
+    data: { name: fx.group, organizationId, schoolId, studyPlanId: studyPlan.id, teacherId: teacher.id, active: true },
   });
+  await prisma.habitMetric.create({ data: { name: fx.habit, schoolId, order: 0 } });
   const subject = await prisma.subject.create({ data: { organizationId, ...fx.course, area: 'Ciencias' } });
   const course = await prisma.course.create({
     data: {

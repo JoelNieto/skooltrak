@@ -1,8 +1,10 @@
 import { Badge, BadgeTone, Icon, UiInputGroup } from '#/ui';
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PersonPhoto } from '../core/person-photo';
 import { studentPhotoUrls } from '../core/student-photo-urls';
+import { I18n } from '../core/i18n/i18n';
+import { GROUPS_TEXTS } from './i18n/groups.texts';
 
 /** A student as the group detail (`GET /class-groups/:id`) returns it. */
 interface GroupStudent {
@@ -21,10 +23,10 @@ interface GroupStudent {
   } | null;
 }
 
-const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
-  CANDIDATE: { label: 'Candidato', tone: 'info' },
-  RETIRED: { label: 'Retirado', tone: 'warning' },
-};
+const STATUS = {
+  CANDIDATE: { text: 'students.status.CANDIDATE', tone: 'info' },
+  RETIRED: { text: 'students.status.RETIRED', tone: 'warning' },
+} as const satisfies Record<string, { text: string; tone: BadgeTone }>;
 
 const normalize = (text: string) =>
   text
@@ -41,11 +43,12 @@ const normalize = (text: string) =>
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-col gap-0.5">
-          <h2 class="font-display text-xl font-medium text-ink-strong">Estudiantes</h2>
+          <h2 class="font-display text-xl font-medium text-ink-strong">{{ t('students.title') }}</h2>
           <p class="text-sm text-ink-muted">
-            {{ rows().length }} {{ rows().length === 1 ? 'estudiante' : 'estudiantes' }}
+            {{ t(rows().length === 1 ? 'students.one' : 'students.many', { count: rows().length }) }}
             @if (search()) {
-              · {{ filtered().length }} {{ filtered().length === 1 ? 'coincide' : 'coinciden' }}
+              ·
+              {{ t(filtered().length === 1 ? 'students.matchOne' : 'students.matchMany', { count: filtered().length }) }}
             }
           </p>
         </div>
@@ -54,8 +57,8 @@ const normalize = (text: string) =>
           <input
             class="pl-0"
             type="search"
-            placeholder="Buscar por nombre o cédula"
-            aria-label="Buscar estudiantes"
+            [placeholder]="t('students.search')"
+            [attr.aria-label]="t('students.searchLabel')"
             [value]="search()"
             (input)="search.set($any($event.target).value)"
           />
@@ -82,7 +85,7 @@ const normalize = (text: string) =>
                   <span class="truncate font-mono text-xs text-ink-muted">{{ student.documentId || '—' }}</span>
                 </span>
                 @if (student.status; as status) {
-                  <span uiBadge size="sm" [tone]="status.tone">{{ status.label }}</span>
+                  <span uiBadge size="sm" [tone]="status.tone">{{ t(status.text) }}</span>
                 }
                 <ui-icon name="chevron-right" class="shrink-0 text-lg text-ink-subtle" />
               </a>
@@ -93,7 +96,7 @@ const normalize = (text: string) =>
         <div class="flex flex-col items-center gap-2 rounded-2xl bg-surface-0 p-8 text-center">
           <ui-icon [name]="search() ? 'search-x' : 'users'" class="text-3xl text-ink-muted" />
           <p class="text-sm text-ink-muted">
-            {{ search() ? 'Ningún estudiante coincide con la búsqueda.' : 'Este grupo aún no tiene estudiantes.' }}
+            {{ t(search() ? 'students.noMatch' : 'students.empty') }}
           </p>
         </div>
       }
@@ -103,6 +106,7 @@ const normalize = (text: string) =>
 export default class GroupStudents {
   readonly students = input.required<GroupStudent[]>();
   readonly search = signal('');
+  protected readonly t = inject(I18n).area(GROUPS_TEXTS);
   /** Official photos the caller may see (PPL-001 FR .9); a student's own account image is never shown here. */
   protected readonly photoUrls = studentPhotoUrls(() => this.students().map((s) => s.id));
 
@@ -117,7 +121,7 @@ export default class GroupStudents {
         documentId: s.documentId,
         initials: `${first?.[0] ?? ''}${last?.[0] ?? ''}`.toUpperCase(),
         color: s.user?.color || 'var(--ui-ink-subtle)',
-        status: s.enrollmentStatus ? (STATUS[s.enrollmentStatus] ?? null) : null,
+        status: s.enrollmentStatus && s.enrollmentStatus !== 'ACTIVE' ? STATUS[s.enrollmentStatus] : null,
         key: normalize(`${name} ${s.documentId}`),
       };
     }),

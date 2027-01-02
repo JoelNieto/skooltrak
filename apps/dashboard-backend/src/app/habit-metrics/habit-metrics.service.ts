@@ -1,3 +1,4 @@
+import { apiError, errorText } from '@/auth/errors';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@generated/prisma';
 import { PrismaService } from '../prisma.service';
@@ -5,13 +6,12 @@ import { CreateSchoolHabitMetricInput, UpdateSchoolHabitMetricInput } from './dt
 import { SchoolHabitMetric, SchoolHabitMetrics } from './entities/school-habit-metric.entity';
 import { loadSchoolHabitMetrics, usesCustomHabitMetrics } from './school-habit-metrics';
 
-export const HABIT_METRIC_NOT_FOUND = 'Hábito no encontrado';
-export const HABIT_METRIC_NAME_REQUIRED = 'El nombre del hábito es obligatorio';
-export const HABIT_METRIC_NAME_TAKEN = 'Ya existe un hábito con ese nombre en el colegio';
-export const HABIT_METRICS_ALREADY_CUSTOM = 'El colegio ya usa hábitos propios';
-export const HABIT_METRIC_IN_USE = 'El hábito tiene evaluaciones; desactívalo en lugar de eliminarlo';
-export const HABIT_RESTORE_IN_USE =
-  'Hay evaluaciones en hábitos propios sin un hábito global con el mismo nombre; no se puede volver a los globales';
+export const HABIT_METRIC_NOT_FOUND = errorText('groups.habitNotFound');
+export const HABIT_METRIC_NAME_REQUIRED = errorText('groups.habitNameRequired');
+export const HABIT_METRIC_NAME_TAKEN = errorText('groups.habitNameTaken');
+export const HABIT_METRICS_ALREADY_CUSTOM = errorText('groups.habitsAlreadyCustom');
+export const HABIT_METRIC_IN_USE = errorText('groups.habitInUse');
+export const HABIT_RESTORE_IN_USE = errorText('groups.habitRestoreInUse');
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | PrismaService;
@@ -47,7 +47,7 @@ export class HabitMetricsService {
   /** Switches the school to its own metrics: copies the global ones and moves its evaluations onto them. */
   async customize(schoolId: string): Promise<SchoolHabitMetrics> {
     return this.prisma.$transaction(async (tx) => {
-      if (await usesCustomHabitMetrics(tx, schoolId)) throw new ConflictException(HABIT_METRICS_ALREADY_CUSTOM);
+      if (await usesCustomHabitMetrics(tx, schoolId)) throw new ConflictException(apiError('groups.habitsAlreadyCustom'));
       await this.copyGlobals(tx, schoolId);
       return this.schoolMetrics(schoolId, tx);
     });
@@ -65,7 +65,7 @@ export class HabitMetricsService {
       const globalByName = new Map(globals.map((g) => [key(g.name), g.id]));
       const usage = await this.usage(tx, schoolId, own.map((m) => m.id));
       const moves = own.filter((m) => usage.get(m.id)).map((m) => ({ from: m.id, to: globalByName.get(key(m.name)) }));
-      if (moves.some((m) => !m.to)) throw new BadRequestException(HABIT_RESTORE_IN_USE);
+      if (moves.some((m) => !m.to)) throw new BadRequestException(apiError('groups.habitRestoreInUse'));
       for (const m of moves) await this.moveEvaluations(tx, schoolId, m.from, m.to as string);
       await tx.habitMetric.deleteMany({ where: { schoolId } });
       return this.schoolMetrics(schoolId, tx);
@@ -75,11 +75,11 @@ export class HabitMetricsService {
   /** Adds one of the school's own metrics (switching to own metrics first if needed). */
   async createForSchool(schoolId: string, input: CreateSchoolHabitMetricInput): Promise<SchoolHabitMetric> {
     const name = input.name?.trim();
-    if (!name) throw new BadRequestException(HABIT_METRIC_NAME_REQUIRED);
+    if (!name) throw new BadRequestException(apiError('groups.habitNameRequired'));
     return this.prisma.$transaction(async (tx) => {
       if (!(await usesCustomHabitMetrics(tx, schoolId))) await this.copyGlobals(tx, schoolId);
       const siblings = await tx.habitMetric.findMany({ where: { schoolId }, select: ownSelect });
-      if (siblings.some((m) => key(m.name) === key(name))) throw new ConflictException(HABIT_METRIC_NAME_TAKEN);
+      if (siblings.some((m) => key(m.name) === key(name))) throw new ConflictException(apiError('groups.habitNameTaken'));
       const order = input.order ?? Math.max(-1, ...siblings.map((m) => m.order)) + 1;
       const created = await tx.habitMetric.create({
         data: {
@@ -103,11 +103,11 @@ export class HabitMetricsService {
   ): Promise<SchoolHabitMetric> {
     const metric = await this.ownMetric(schoolId, metricId);
     const name = input.name === undefined ? metric.name : input.name.trim();
-    if (!name) throw new BadRequestException(HABIT_METRIC_NAME_REQUIRED);
+    if (!name) throw new BadRequestException(apiError('groups.habitNameRequired'));
     if (key(name) !== key(metric.name)) {
       const siblings = await this.prisma.habitMetric.findMany({ where: { schoolId }, select: { id: true, name: true } });
       if (siblings.some((m) => m.id !== metric.id && key(m.name) === key(name))) {
-        throw new ConflictException(HABIT_METRIC_NAME_TAKEN);
+        throw new ConflictException(apiError('groups.habitNameTaken'));
       }
     }
     const saved = await this.prisma.habitMetric.update({
@@ -128,13 +128,13 @@ export class HabitMetricsService {
   async removeForSchool(schoolId: string, metricId: string): Promise<void> {
     const metric = await this.ownMetric(schoolId, metricId);
     const usage = await this.usage(this.prisma, schoolId, [metric.id]);
-    if (usage.get(metric.id)) throw new BadRequestException(HABIT_METRIC_IN_USE);
+    if (usage.get(metric.id)) throw new BadRequestException(apiError('groups.habitInUse'));
     await this.prisma.habitMetric.delete({ where: { id: metric.id } });
   }
 
   private async ownMetric(schoolId: string, metricId: string) {
     const metric = await this.prisma.habitMetric.findFirst({ where: { id: metricId, schoolId }, select: ownSelect });
-    if (!metric) throw new NotFoundException(HABIT_METRIC_NOT_FOUND);
+    if (!metric) throw new NotFoundException(apiError('groups.habitNotFound'));
     return metric;
   }
 

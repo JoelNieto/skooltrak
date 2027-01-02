@@ -1,7 +1,9 @@
 import { courseColorVar, Icon, UI_ICONS, UiIconName, UiInputGroup } from '#/ui';
 import { DEFAULT_SUBJECT_ICON, resolveCourseColor } from '@/shared';
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { I18n } from '../core/i18n/i18n';
+import { GROUPS_TEXTS } from './i18n/groups.texts';
 
 /** A course of the group's study plan as the group detail (`GET /class-groups/:id`) returns it. */
 interface GroupCourseRow {
@@ -28,11 +30,12 @@ const normalize = (text: string) =>
     <div class="flex flex-col gap-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-col gap-0.5">
-          <h2 class="font-display text-xl font-medium text-ink-strong">Cursos</h2>
+          <h2 class="font-display text-xl font-medium text-ink-strong">{{ t('courses.title') }}</h2>
           <p class="text-sm text-ink-muted">
-            {{ rows().length }} {{ rows().length === 1 ? 'curso' : 'cursos' }}
+            {{ t(rows().length === 1 ? 'courses.one' : 'courses.many', { count: rows().length }) }}
             @if (search()) {
-              · {{ filtered().length }} {{ filtered().length === 1 ? 'coincide' : 'coinciden' }}
+              ·
+              {{ t(filtered().length === 1 ? 'courses.matchOne' : 'courses.matchMany', { count: filtered().length }) }}
             }
           </p>
         </div>
@@ -41,8 +44,8 @@ const normalize = (text: string) =>
           <input
             class="pl-0"
             type="search"
-            placeholder="Buscar por materia, código o docente"
-            aria-label="Buscar cursos"
+            [placeholder]="t('courses.search')"
+            [attr.aria-label]="t('courses.searchLabel')"
             [value]="search()"
             (input)="search.set($any($event.target).value)"
           />
@@ -82,11 +85,7 @@ const normalize = (text: string) =>
         <div class="flex flex-col items-center gap-2 rounded-2xl bg-surface-0 p-8 text-center">
           <ui-icon [name]="search() ? 'search-x' : 'book-open'" class="text-3xl text-ink-muted" />
           <p class="text-sm text-ink-muted">
-            {{
-              search()
-                ? 'Ningún curso coincide con la búsqueda.'
-                : 'El plan de estudio de este grupo aún no tiene cursos.'
-            }}
+            {{ t(search() ? 'courses.noMatch' : 'courses.empty') }}
           </p>
         </div>
       }
@@ -96,12 +95,13 @@ const normalize = (text: string) =>
 export default class GroupCourses {
   readonly courses = input.required<GroupCourseRow[]>();
   readonly search = signal('');
+  protected readonly t = inject(I18n).area(GROUPS_TEXTS);
 
   protected readonly rows = computed(() =>
     this.courses().map((c) => {
       const color = resolveCourseColor(c.id, c.color);
       const name = c.subject?.name ?? c.name;
-      const teacher = [c.teacher?.firstName, c.teacher?.fatherName].filter(Boolean).join(' ') || 'Sin docente';
+      const teacher = [c.teacher?.firstName, c.teacher?.fatherName].filter(Boolean).join(' ') || this.t('noTeacher');
       return {
         id: c.id,
         name,

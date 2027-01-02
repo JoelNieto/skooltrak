@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Shipped (S01–S09 on `main`, 2027-01-01); S10 in progress |
+| **Status** | Shipped (S01–S09 on `main`, 2027-01-01; S10 in #312) |
 | **Context** | ACA — Academics (see [capabilities](../capabilities.md#aca-academics)); scores can go to the ASM gradebook |
 | **Owner** | — |
 | **Last updated** | 2027-01-01 |
@@ -199,4 +199,4 @@ Every slice ships its texts in Spanish and English and its tests tagged `@FR-ACA
 | [ACA-004-S07](../slices/ACA-004-S07-gradebook.md) | Scores to the gradebook, and sending again | .18 .19 | Done (#300) |
 | [ACA-004-S08](../slices/ACA-004-S08-homes-notifications.md) | Homes, *Pendientes*, course tab and notifications | .20 .21 | Done (#301) |
 | [ACA-004-S09](../slices/ACA-004-S09-another-chance.md) | Another chance or more time for one student | .22 | Done (#302) |
-| [ACA-004-S10](../slices/ACA-004-S10-share-a-quiz.md) | Share a quiz with the teachers of the school | .24 | In progress |
+| [ACA-004-S10](../slices/ACA-004-S10-share-a-quiz.md) | Share a quiz with the teachers of the school | .24 | Done (#312) |

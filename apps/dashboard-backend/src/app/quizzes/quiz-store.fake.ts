@@ -16,6 +16,7 @@ export interface FakeQuiz {
   timeLimitMinutes: number | null;
   oneAtATime: boolean;
   showAnswers: boolean;
+  sharedAt?: Date | null;
   counts?: boolean;
   bucketId?: string | null;
   periodId?: string | null;
@@ -144,10 +145,12 @@ const classGroups = () => [
   { id: 'GX', name: '8° A', organizationId: 'org-1', studyPlanId: 'P2' },
   { id: 'GZ', name: '7° Z', organizationId: 'org-2', studyPlanId: 'P1' },
 ];
+// Carla has no course of her own here: a spec that needs a colleague at a school gives her one.
 const teachers = [
-  { id: 't-ana', userId: 'u-ana', organizationId: 'org-1' },
-  { id: 't-beto', userId: 'u-beto', organizationId: 'org-1' },
-  { id: 't-nora', userId: 'u-nora', organizationId: 'org-2' },
+  { id: 't-ana', userId: 'u-ana', organizationId: 'org-1', firstName: 'Ana', fatherName: 'Ríos' },
+  { id: 't-beto', userId: 'u-beto', organizationId: 'org-1', firstName: 'Beto', fatherName: 'Soto' },
+  { id: 't-carla', userId: 'u-carla', organizationId: 'org-1', firstName: 'Carla', fatherName: 'Vega' },
+  { id: 't-nora', userId: 'u-nora', organizationId: 'org-2', firstName: 'Nora', fatherName: 'Paz' },
 ];
 
 // C1's categories and C2's one; the periods every school shares, of which the second is over.
@@ -200,6 +203,7 @@ export const session = (userId: string, role: string, organizationId: string | n
 });
 export const ana = session('u-ana', 'TEACHER');
 export const beto = session('u-beto', 'TEACHER');
+export const carla = session('u-carla', 'TEACHER');
 export const admin = session('u-admin', 'ORG_ADMIN');
 export const student = session('u-student', 'STUDENT');
 export const guardian = session('u-guardian', 'PARENT');
@@ -211,6 +215,8 @@ function matches(row: any, where: Where = {}): boolean {
     if (key === 'AND') return (expected as Where[]).every((each) => matches(row, each));
     const value = row[key];
     if (expected === null || typeof expected !== 'object') return value === expected;
+    // A relation that isn't there matches no filter on it.
+    if (value === null) return false;
     if ('some' in expected || 'none' in expected || 'every' in expected) {
       const list = value as any[];
       return (
@@ -303,7 +309,13 @@ export function quizStore() {
     return (
       course && {
         ...course,
-        school: { timezone: TIMEZONES[course.schoolId], currentYear: 2027, gradeGraceDays: 5 },
+        school: {
+          timezone: TIMEZONES[course.schoolId],
+          currentYear: 2027,
+          gradeGraceDays: 5,
+          courses: data.courses.filter((c) => c.schoolId === course.schoolId),
+        },
+        teacher: teachers.find((t) => t.id === course.teacherId) ?? null,
         studyPlan: { gradeMetric: data.scale, degree: { gradeMetric: null } },
         enrollments: data.enrollments
           .filter((e) => e.courseId === id)
@@ -765,7 +777,7 @@ export function quizStore() {
           const [key, direction] = Object.entries(order)[0] as [string, any];
           if (key === 'course') return [quiz.course.name, direction.name];
           if (key === 'questions') return [quiz.questions.length, direction._count];
-          return [key === 'updatedAt' ? quiz.updatedAt.getTime() : quiz[key], direction];
+          return [quiz[key] instanceof Date ? quiz[key].getTime() : quiz[key], direction];
         };
         const sorted = found(where).sort((a, b) => {
           for (const order of orderBy) {
@@ -792,6 +804,7 @@ export function quizStore() {
           timeLimitMinutes: input.timeLimitMinutes ?? null,
           oneAtATime: input.oneAtATime ?? false,
           showAnswers: input.showAnswers ?? true,
+          sharedAt: input.sharedAt ?? null,
           counts: false,
           bucketId: null,
           periodId: null,
@@ -946,6 +959,7 @@ export function quizStore() {
         timeLimitMinutes: null,
         oneAtATime: false,
         showAnswers: true,
+        sharedAt: null,
         counts: false,
         bucketId: null,
         periodId: null,

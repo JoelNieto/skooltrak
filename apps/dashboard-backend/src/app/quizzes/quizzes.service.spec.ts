@@ -394,6 +394,7 @@ describe('QuizzesService', () => {
           totalPoints: 3.5,
           state: 'DRAFT',
           updatedAt: new Date('2026-12-02'),
+          shared: false,
         },
       ]);
       expect(page.meta).toMatchObject({ total: 2, page: 1, pageSize: 10, totalPages: 1 });

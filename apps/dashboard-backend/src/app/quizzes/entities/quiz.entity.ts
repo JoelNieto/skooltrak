@@ -33,6 +33,9 @@ export class QuizListItem {
 
   @ApiProperty({ type: String, format: 'date-time' })
   updatedAt: Date;
+
+  @ApiProperty({ description: 'The teachers of the school may read and copy it' })
+  shared: boolean;
 }
 
 export class QuizListMeta {
@@ -156,6 +159,9 @@ export class QuizDetail {
   @ApiProperty({ description: 'Whether students are shown the right answers once they may see them' })
   showAnswers: boolean;
 
+  @ApiProperty({ description: 'The teachers of the school may read and copy it' })
+  shared: boolean;
+
   @ApiProperty({ description: 'The school’s IANA timezone, in which the schedules are read and written' })
   timezone: string;
 
@@ -164,6 +170,67 @@ export class QuizDetail {
 
   @ApiProperty({ type: () => [QuizGroup], description: 'The course’s class groups, by name' })
   groups: QuizGroup[];
+}
+
+export class SharedQuizListItem {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiProperty({ type: () => QuizCourseRef })
+  course: QuizCourseRef;
+
+  @ApiProperty({ type: String, nullable: true, description: 'Who teaches the course now' })
+  teacher: string | null;
+
+  @ApiProperty()
+  questionCount: number;
+
+  @ApiProperty()
+  totalPoints: number;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  sharedAt: Date;
+}
+
+export class SharedQuizListPage {
+  @ApiProperty({ type: () => [SharedQuizListItem] })
+  data: SharedQuizListItem[];
+
+  @ApiProperty({ type: () => QuizListMeta })
+  meta: QuizListMeta;
+}
+
+/** A shared quiz to read: only what BR .21 allows. */
+export class SharedQuizDetail {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiProperty({ description: 'Instructions, as text with format' })
+  details: string;
+
+  @ApiProperty({ type: () => QuizCourseRef })
+  course: QuizCourseRef;
+
+  @ApiProperty({ type: String, nullable: true, description: 'Who teaches the course now' })
+  teacher: string | null;
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  timeLimitMinutes: number | null;
+
+  @ApiProperty({ description: 'Students see one question at a time instead of all on one page' })
+  oneAtATime: boolean;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  sharedAt: Date;
+
+  @ApiProperty({ type: () => [QuizQuestionView] })
+  questions: QuizQuestionView[];
 }
 
 export class QuizRemoved {

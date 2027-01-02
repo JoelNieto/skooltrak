@@ -21,6 +21,8 @@ export interface CreateQuizInput {
   oneAtATime?: boolean;
   /** Whether students are shown the right answers once they may see them */
   showAnswers?: boolean;
+  /** Whether the teachers of the school may read and copy it (BR .21) */
+  shared?: boolean;
   /** The whole list, in order */
   questions?: QuizQuestionInput[];
   /**

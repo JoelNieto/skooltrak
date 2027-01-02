@@ -3,7 +3,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { QuizGradebookSettingsInput, SendQuizGradesInput } from './dto/quiz-gradebook.input';
 import { QuizKeyInput } from './dto/quiz-grading.input';
-import { QuizListQueryDto } from './dto/quiz-list-query.dto';
+import { QuizListQueryDto, SharedQuizListQueryDto } from './dto/quiz-list-query.dto';
 import {
   CopyQuizInput,
   CreateQuizInput,
@@ -14,7 +14,7 @@ import {
 import { QuizGradebook } from './entities/quiz-gradebook.entity';
 import { QuizKeyEffect, QuizToGrade } from './entities/quiz-grading.entity';
 import { QuizAttemptDetail, QuizResults } from './entities/quiz-results.entity';
-import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
+import { QuizDetail, QuizListPage, QuizRemoved, SharedQuizDetail, SharedQuizListPage } from './entities/quiz.entity';
 import { AlsoManagesGrades } from './also-manages-grades.guard';
 import { QuizExtensionsService } from './quiz-extensions.service';
 import { QuizGradebookService } from './quiz-gradebook.service';
@@ -45,6 +45,21 @@ export class QuizzesController {
   @ApiOkResponse({ type: QuizListPage })
   findAll(@Req() req: AuthenticatedRequest, @Query() query: QuizListQueryDto): Promise<QuizListPage> {
     return this.quizzesService.findAll(req.user, query);
+  }
+
+  // Before ':id', which would take "shared" for a quiz.
+  @Get('shared')
+  @ApiOperation({ summary: 'Quizzes other teachers of the school shared (FR-ACA-004.24)' })
+  @ApiOkResponse({ type: SharedQuizListPage })
+  findShared(@Req() req: AuthenticatedRequest, @Query() query: SharedQuizListQueryDto): Promise<SharedQuizListPage> {
+    return this.quizzesService.findShared(req.user, query);
+  }
+
+  @Get('shared/:id')
+  @ApiOperation({ summary: 'A shared quiz to read, with its answer key (FR-ACA-004.24, BR .21)' })
+  @ApiOkResponse({ type: SharedQuizDetail })
+  findOneShared(@Req() req: AuthenticatedRequest, @Param('id') id: string): Promise<SharedQuizDetail> {
+    return this.quizzesService.findOneShared(req.user, id);
   }
 
   @Get(':id')
@@ -203,7 +218,7 @@ export class QuizzesController {
   }
 
   @Post(':id/copy')
-  @ApiOperation({ summary: 'Copy a quiz, as a draft, to a course (FR-ACA-004.5)' })
+  @ApiOperation({ summary: 'Copy a quiz of one’s own or a shared one, as a private draft, to a course (FR-ACA-004.5, .24)' })
   @ApiCreatedResponse({ type: QuizDetail })
   copy(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() input: CopyQuizInput): Promise<QuizDetail> {
     return this.quizzesService.copy(req.user, id, input);

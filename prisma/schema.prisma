@@ -950,6 +950,8 @@ model Quiz {
   oneAtATime       Boolean        @default(false)
   /// ACA-004 BR .14: whether students are shown the right answers once they may see them.
   showAnswers      Boolean        @default(true)
+  /// ACA-004 FR .24: when it was shared with the teachers of the school; empty while it is private.
+  sharedAt         DateTime?
   /// ACA-004 FR .18: whether the scores go to the gradebook, and in which category and period.
   counts           Boolean        @default(false)
   bucket           GradeBucket?   @relation(fields: [bucketId], references: [id], onDelete: SetNull, onUpdate: Cascade)

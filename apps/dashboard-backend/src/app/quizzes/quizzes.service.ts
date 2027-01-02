@@ -18,11 +18,12 @@ import { notifyQuizScheduled } from '../notifications/quiz-notifications';
 import { staffCourseScope } from '../org-scope';
 import { PrismaService } from '../prisma.service';
 import { handInExpired, moveDeadlines } from './quiz-attempts.sql';
-import { QuizListQueryDto } from './dto/quiz-list-query.dto';
+import { QuizListQueryDto, SharedQuizListQueryDto } from './dto/quiz-list-query.dto';
 import { CopyQuizInput, CreateQuizInput, ScheduleQuizInput, UpdateQuizInput } from './dto/quiz.input';
-import { QuizDetail, QuizListPage, QuizRemoved } from './entities/quiz.entity';
+import { QuizDetail, QuizListPage, QuizRemoved, SharedQuizDetail, SharedQuizListPage } from './entities/quiz.entity';
 import { hasChanges, NewQuestion, QuestionChanges, questionChanges } from './quiz-questions';
 import { gradePending } from './quiz-grading';
+import { sharedQuizScope } from './quiz-sharing';
 import { quizState, quizStateWhere, resultsArePublished, scheduleState } from './quiz-state';
 
 const SORTS = {
@@ -32,11 +33,88 @@ const SORTS = {
   updatedAt: (d) => ({ updatedAt: d }),
 } satisfies ListSorts<Prisma.QuizOrderByWithRelationInput>;
 
+const SHARED_SORTS = {
+  title: (d) => ({ title: d }),
+  course: (d) => ({ course: { name: d } }),
+  questions: (d) => ({ questions: { _count: d } }),
+  sharedAt: (d) => ({ sharedAt: d }),
+} satisfies ListSorts<Prisma.QuizOrderByWithRelationInput>;
+
 const IN_ORDER = [{ position: 'asc' as const }, { id: 'asc' as const }];
+
+/** A course with who teaches it now, as others are shown the teacher. */
+const SHARED_COURSE = {
+  select: { id: true, name: true, teacher: { select: { firstName: true, fatherName: true } } },
+} satisfies Prisma.CourseDefaultArgs;
+
+/** What a colleague may read of a shared quiz (BR .21): nothing else of it is loaded. */
+const SHARED_QUIZ = {
+  id: true,
+  title: true,
+  details: true,
+  timeLimitMinutes: true,
+  oneAtATime: true,
+  sharedAt: true,
+  course: SHARED_COURSE,
+  questions: {
+    orderBy: IN_ORDER,
+    select: {
+      id: true,
+      type: true,
+      question: true,
+      points: true,
+      options: { orderBy: IN_ORDER, select: { id: true, option: true, isCorrect: true } },
+    },
+  },
+} satisfies Prisma.QuizSelect;
+
+/** What a copy takes from its source. */
+const COPIED = {
+  details: true,
+  timeLimitMinutes: true,
+  oneAtATime: true,
+  showAnswers: true,
+  questions: {
+    orderBy: IN_ORDER,
+    select: {
+      type: true,
+      question: true,
+      points: true,
+      options: { orderBy: IN_ORDER, select: { option: true, isCorrect: true } },
+    },
+  },
+} satisfies Prisma.QuizSelect;
+
+const teacherName = (teacher: { firstName: string; fatherName: string } | null) =>
+  teacher ? `${teacher.firstName} ${teacher.fatherName}`.trim() : null;
+
+const sumPoints = (questions: { points: Prisma.Decimal | null }[]) =>
+  questions.reduce((sum, q) => sum + Number(q.points ?? 0), 0);
+
+const questionView = (q: {
+  id: string;
+  type: string;
+  question: string;
+  points: Prisma.Decimal | null;
+  options: { id: string; option: string; isCorrect: boolean }[];
+}) => ({
+  id: q.id,
+  type: q.type as QuizQuestionKind,
+  question: cleanRichText(q.question),
+  points: q.points === null ? null : Number(q.points),
+  options: q.options.map(({ id, option, isCorrect }) => ({ id, option, isCorrect })),
+});
 
 const WITH_QUESTIONS = {
   course: {
-    select: { id: true, name: true, teacherId: true, studyPlanId: true, school: { select: { timezone: true } } },
+    select: {
+      id: true,
+      name: true,
+      teacherId: true,
+      schoolId: true,
+      studyPlanId: true,
+      school: { select: { timezone: true } },
+    },
   },
   questions: { orderBy: IN_ORDER, include: { options: { orderBy: IN_ORDER } } },
   schedules: {
@@ -118,6 +196,7 @@ export class QuizzesService {
           id: true,
           title: true,
           updatedAt: true,
+          sharedAt: true,
           course: { select: { id: true, name: true } },
           questions: { select: { points: true, type: true } },
           schedules: { select: { opensAt: true, closesAt: true, resultsPublishedAt: true } },
@@ -125,13 +204,105 @@ export class QuizzesService {
       }),
       this.prisma.quiz.count({ where }),
     ]);
-    const data = rows.map(({ questions, schedules, ...quiz }) => ({
+    const data = rows.map(({ questions, schedules, sharedAt, ...quiz }) => ({
       ...quiz,
       questionCount: questions.length,
-      totalPoints: questions.reduce((sum, q) => sum + Number(q.points ?? 0), 0),
+      totalPoints: sumPoints(questions),
       state: quizState(schedules, hasWrittenQuestion(questions), now),
+      shared: !!sharedAt,
     }));
     return new PaginatedResponseDto(data, total, page, pageSize);
+  }
+
+  /**
+   * The quizzes other teachers shared that the caller may read, without those of their own courses
+   * (FR .24). An administrator has them all in their own list, so gets none here.
+   */
+  async findShared(user: AuthUserContext | undefined, query: SharedQuizListQueryDto): Promise<SharedQuizListPage> {
+    const shared = await sharedQuizScope(this.prisma, user);
+    const { page = 1, pageSize = 10, schoolId } = query;
+    if (!shared.teacherId) return new PaginatedResponseDto([], 0, page, pageSize);
+    const search = query.search?.split('\u0000').join('').trim();
+    const contains = (text: string) => ({ contains: text, mode: 'insensitive' as const });
+    const where: Prisma.QuizWhereInput = {
+      AND: [
+        shared.where,
+        // A course without a teacher is nobody's own.
+        { course: { OR: [{ teacherId: null }, { teacherId: { notIn: shared.teacherId.in } }] } },
+        ...(schoolId ? [{ course: { schoolId } }] : []),
+        ...(search
+          ? [
+              {
+                OR: [
+                  { title: contains(search) },
+                  { course: { name: contains(search) } },
+                  // Each word in either name, so that "Ana Ríos" finds her.
+                  {
+                    course: {
+                      teacher: {
+                        AND: search
+                          .split(/\s+/)
+                          .map((word) => ({ OR: [{ firstName: contains(word) }, { fatherName: contains(word) }] })),
+                      },
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
+      ],
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.quiz.findMany({
+        where,
+        orderBy: listOrderBy<Prisma.QuizOrderByWithRelationInput>(query, SHARED_SORTS, {
+          orderBy: 'sharedAt',
+          orderDirection: 'desc',
+        }),
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          title: true,
+          sharedAt: true,
+          course: SHARED_COURSE,
+          questions: { select: { points: true } },
+        },
+      }),
+      this.prisma.quiz.count({ where }),
+    ]);
+    const data = rows.map(({ id, title, course, questions, sharedAt }) => ({
+      id,
+      title,
+      course: { id: course.id, name: course.name },
+      teacher: teacherName(course.teacher),
+      questionCount: questions.length,
+      totalPoints: sumPoints(questions),
+      sharedAt: sharedAt as Date,
+    }));
+    return new PaginatedResponseDto(data, total, page, pageSize);
+  }
+
+  /** One shared quiz to read (FR .24). */
+  async findOneShared(user: AuthUserContext | undefined, id: string): Promise<SharedQuizDetail> {
+    const shared = await sharedQuizScope(this.prisma, user);
+    const quiz = await this.prisma.quiz.findFirst({
+      where: { id: requireText(id, 'id'), ...shared.where },
+      select: SHARED_QUIZ,
+    });
+    if (!quiz) throw new NotFoundException(apiError('work.quizNotFound'));
+    const { course, questions, sharedAt } = quiz;
+    return {
+      id: quiz.id,
+      title: quiz.title,
+      details: cleanRichText(quiz.details),
+      course: { id: course.id, name: course.name },
+      teacher: teacherName(course.teacher),
+      timeLimitMinutes: quiz.timeLimitMinutes,
+      oneAtATime: quiz.oneAtATime,
+      sharedAt: sharedAt as Date,
+      questions: questions.map(questionView),
+    };
   }
 
   async findOne(user: AuthUserContext | undefined, id: string): Promise<QuizDetail> {
@@ -148,6 +319,7 @@ export class QuizzesService {
         ...(input.timeLimitMinutes != null && { timeLimitMinutes: input.timeLimitMinutes }),
         ...(input.oneAtATime !== undefined && { oneAtATime: input.oneAtATime }),
         ...(input.showAnswers !== undefined && { showAnswers: input.showAnswers }),
+        ...(input.shared && { sharedAt: this.clock.now() }),
         organization: { connect: { id: course.organizationId } },
         course: { connect: { id: course.id } },
         ...(course.teacherId && { teacher: { connect: { id: course.teacherId } } }),
@@ -158,9 +330,18 @@ export class QuizzesService {
     return this.findOne(user, id);
   }
 
-  /** A new draft with the details, time limit, way of showing, choice about the right answers and questions of one of the caller's quizzes, in one of their courses. */
+  /**
+   * A new private draft with the details, time limit, way of showing, choice about the right answers and
+   * questions of a quiz that is the caller's or shared with them, in one of their courses.
+   */
   async copy(user: AuthUserContext | undefined, id: string, input: CopyQuizInput): Promise<QuizDetail> {
-    const source = await this.load(this.prisma, await this.scoped(user, id));
+    const own = await this.scoped(user, id);
+    const shared = await sharedQuizScope(this.prisma, user);
+    const source = await this.prisma.quiz.findFirst({
+      where: { id: own.id, OR: [{ organizationId: own.organizationId, course: own.course }, shared.where] },
+      select: COPIED,
+    });
+    if (!source) throw new NotFoundException(apiError('work.quizNotFound'));
     // Without their ids, so `create` writes them as new ones.
     const questions = source.questions.map((q) => ({
       type: q.type as QuizQuestionKind,
@@ -178,7 +359,7 @@ export class QuizzesService {
       const moving = input.courseId !== undefined && input.courseId !== quiz.courseId;
       const course = moving
         ? await this.staffCourse(user, input.courseId as string)
-        : { id: quiz.courseId, teacherId: quiz.course.teacherId };
+        : { id: quiz.courseId, teacherId: quiz.course.teacherId, schoolId: quiz.course.schoolId };
       const scheduled = quiz.schedules.length > 0;
       if (moving && scheduled) throw new ConflictException(apiError('work.quizScheduledCourse'));
       const started = quiz._count.attempts > 0;
@@ -195,6 +376,12 @@ export class QuizzesService {
         if (started) throw new ConflictException(apiError('work.quizAnsweredChange'));
         await this.write(tx, quiz.id, changes);
       }
+      // At another school it would reach other teachers, so it ends private whatever was sent (BR .21).
+      const otherSchool = course.schoolId !== quiz.course.schoolId;
+      let sharedAt: Date | null | undefined;
+      if (otherSchool || input.shared === false) sharedAt = null;
+      // One already shared keeps its date.
+      else if (input.shared && !quiz.sharedAt) sharedAt = this.clock.now();
       // Another course's categories and column aren't this quiz's: it starts without counting (BR .16).
       if (moving) await tx.grade.updateMany({ where: { quizId: quiz.id }, data: { quizId: null } });
       await tx.quiz.update({
@@ -206,6 +393,7 @@ export class QuizzesService {
           ...(limit !== undefined && { timeLimitMinutes: limit }),
           ...(oneAtATime !== undefined && { oneAtATime }),
           ...(input.showAnswers !== undefined && { showAnswers: input.showAnswers }),
+          ...(sharedAt !== undefined && { sharedAt }),
           course: { connect: { id: course.id } },
           teacher: course.teacherId ? { connect: { id: course.teacherId } } : { disconnect: true },
         },
@@ -348,7 +536,7 @@ export class QuizzesService {
   private async staffCourse(user: AuthUserContext | undefined, courseId: string) {
     const course = await this.prisma.course.findFirst({
       where: { id: requireText(courseId, 'courseId'), ...(await staffCourseScope(this.prisma, user)) },
-      select: { id: true, organizationId: true, teacherId: true },
+      select: { id: true, organizationId: true, teacherId: true, schoolId: true },
     });
     if (!course) throw new NotFoundException(apiError('access.courseNotFound'));
     return course;
@@ -418,16 +606,11 @@ export class QuizzesService {
       timeLimitMinutes: quiz.timeLimitMinutes,
       oneAtATime: quiz.oneAtATime,
       showAnswers: quiz.showAnswers,
+      shared: !!quiz.sharedAt,
       timezone: schoolLocalTime(now, quiz.course.school.timezone).timezone,
       started: quiz._count.attempts > 0,
       groups,
-      questions: quiz.questions.map((q) => ({
-        id: q.id,
-        type: q.type as QuizQuestionKind,
-        question: cleanRichText(q.question),
-        points: q.points === null ? null : Number(q.points),
-        options: q.options.map(({ id, option, isCorrect }) => ({ id, option, isCorrect })),
-      })),
+      questions: quiz.questions.map(questionView),
     };
   }
 }

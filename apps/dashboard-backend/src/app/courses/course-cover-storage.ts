@@ -1,9 +1,10 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { apiError, errorText } from '@/auth/errors';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-export const STORAGE_UNAVAILABLE = 'El almacenamiento de archivos no está configurado';
+export const STORAGE_UNAVAILABLE = errorText('courses.storageUnavailable');
 const URL_TTL_SECONDS = 3600;
 
 /**
@@ -32,7 +33,7 @@ export class CourseCoverStorage {
   }
 
   async put(key: string, body: Buffer, contentType: string): Promise<void> {
-    if (!this.#client) throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
+    if (!this.#client) throw new ServiceUnavailableException(apiError('courses.storageUnavailable'));
     await this.#client.send(
       new PutObjectCommand({ Bucket: this.#bucket, Key: key, Body: body, ContentType: contentType }),
     );

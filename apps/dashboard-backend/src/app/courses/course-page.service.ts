@@ -10,9 +10,9 @@ import { PrismaService } from '../prisma.service';
 import { CourseViewer } from './course-access.service';
 import { CourseCoverStorage } from './course-cover-storage';
 import { enrolledIn } from './course-roster';
-import { courseSchedule } from './course-schedule';
+import { courseSchedule, scheduleDayCodes } from './course-schedule';
 import { courseBand } from './courses-mine.service';
-import { COURSE_DENIED, withResolvedColor } from './courses.service';
+import { withResolvedColor } from './courses.service';
 import {
   CourseGradesSummary,
   CoursePageSchedule,
@@ -51,7 +51,7 @@ export class CoursePageService {
         studyPlan: { include: PLAN_METRIC_INCLUDE },
       },
     });
-    if (!course) throw new ForbiddenException(COURSE_DENIED);
+    if (!course) throw new ForbiddenException(apiError('courses.denied'));
 
     let schedule: CoursePageSchedule | null = null;
     const group = viewer.student?.classGroup;
@@ -61,6 +61,7 @@ export class CoursePageService {
         select: { weekday: true, startTime: true, endTime: true, location: true, remote: true, recess: true },
       });
       schedule = courseSchedule(slots);
+      if (schedule) schedule = { ...schedule, ...scheduleDayCodes(slots) };
     }
 
     return {
@@ -77,7 +78,7 @@ export class CoursePageService {
 
   /** FR-ACA-001.12, .13: the student's work in this course, with status (BR-ACA-001.6). */
   async work(courseId: string, viewer: CourseViewer): Promise<CourseWork> {
-    if (!viewer.student) throw new ForbiddenException(COURSE_DENIED);
+    if (!viewer.student) throw new ForbiddenException(apiError('courses.denied'));
     const student = viewer.student;
     const school = await this.prisma.course.findUniqueOrThrow({
       where: { id: courseId },
@@ -146,7 +147,7 @@ export class CoursePageService {
    * scale and its band (BR .5), one bar per category, and the published grades, most recent first.
    */
   async gradesSummary(courseId: string, viewer: CourseViewer, periodId?: string): Promise<CourseGradesSummary> {
-    if (!viewer.student) throw new ForbiddenException(COURSE_DENIED);
+    if (!viewer.student) throw new ForbiddenException(apiError('courses.denied'));
     const studentId = viewer.student.id;
     const course = await this.prisma.course.findUniqueOrThrow({
       where: { id: courseId },
@@ -226,7 +227,7 @@ export class CoursePageService {
 
   /**
    * FR-ACA-001.15: the course's teacher and, for a student or parent, the student's homeroom teacher
-   * ("Docente consejero"); then the roster, names and initials only (BR .13). Parents get no students;
+   * (`HOMEROOM`); then the roster, names and initials only (BR .13). Parents get no students;
    * a homeroom teacher gets their group's students only (BR .16).
    */
   async participants(courseId: string, viewer: CourseViewer): Promise<CourseParticipants> {
@@ -235,26 +236,26 @@ export class CoursePageService {
       select: { teacher: { select: TEACHER_SELECT } },
     });
     const teachers = new Map<string, CourseParticipantTeacher>();
-    const add = (t: TeacherRow | null | undefined, role: string) => {
+    const add = (t: TeacherRow | null | undefined, role: 'TEACHER' | 'HOMEROOM') => {
       if (!t) return;
       const entry = teachers.get(t.id) ?? {
         id: t.id,
         name: `${t.firstName} ${t.fatherName}`,
         initials: `${t.firstName.charAt(0)}${t.fatherName.charAt(0)}`,
         color: t.user?.color ?? null,
-        roles: [],
+        roles: [] as ('TEACHER' | 'HOMEROOM')[],
       };
       entry.roles.push(role);
       teachers.set(t.id, entry);
     };
-    add(course.teacher, 'Docente');
+    add(course.teacher, 'TEACHER');
     const group = viewer.student?.classGroup;
     if (group) {
       const homeroom = await this.prisma.classGroup.findUnique({
         where: { id: group.id },
         select: { teacher: { select: TEACHER_SELECT } },
       });
-      add(homeroom?.teacher, 'Docente consejero');
+      add(homeroom?.teacher, 'HOMEROOM');
     }
 
     const students =

@@ -491,6 +491,9 @@ export const data = {
     columns: { published: 'Examen Verde', draft: 'Cuaderno Verde', old: 'Herbario Verde' },
     comment: 'Muy ordenado',
     reason: 'Error al copiar la nota',
+    /** LOC-001-S16: on the course page, a file shared with the course and a course channel with no posts. */
+    file: 'Guía Verde.pdf',
+    channel: 'Avisos Verdes',
     /** Scores in the published and the draft column; `EX` is excused. Scale 1 to 5, pass mark 3. */
     students: [
       { firstName: 'Nora', lastName: 'Verde', documentId: '8-100-001', scores: [4.8, 4.5] },

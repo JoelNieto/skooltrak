@@ -4,6 +4,9 @@ import { Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
 import { from, switchMap } from 'rxjs';
 import { fileSize } from '../core/formatting';
+import { I18n } from '../core/i18n/i18n';
+import { refusalText } from '../gradebook/refusal-text';
+import { COURSE_TEXTS } from './i18n/course.texts';
 
 type UploadResult = { created: boolean };
 
@@ -12,22 +15,22 @@ type UploadResult = { created: boolean };
   imports: [UiField, UiSelect, Button, FormField, ModalFooter],
   template: `<form (submit)="onSubmit($event)">
     <div class="flex flex-col gap-4">
-      <ui-field label="Archivo">
+      <ui-field [label]="t('upload.file')">
         <input id="file" type="file" class="file-input file-input-primary w-full" (change)="onFileSelected($event)" />
         @if (selectedFile) {
           <p class="text-sm text-ink-muted mt-1">{{ selectedFile.name }} · {{ formatBytes(selectedFile.size) }}</p>
         }
       </ui-field>
-      <ui-field label="Permiso" [field]="form.permission">
+      <ui-field [label]="t('upload.permission')" [field]="form.permission">
         <select uiSelect id="permission" [formField]="form.permission">
-          <option value="VIEW">Solo ver</option>
-          <option value="EDIT">Puede editar</option>
+          <option value="VIEW">{{ t('upload.VIEW') }}</option>
+          <option value="EDIT">{{ t('upload.EDIT') }}</option>
         </select>
       </ui-field>
     </div>
     <div uiModalFooter class="flex justify-end gap-2">
-      <button uiButton variant="ghost" type="button" (click)="closeModal.emit(undefined)">Cancelar</button>
-      <button uiButton variant="primary" type="submit">Subir</button>
+      <button uiButton variant="ghost" type="button" (click)="closeModal.emit(undefined)">{{ t('cancel') }}</button>
+      <button uiButton variant="primary" type="submit" [loading]="saving()">{{ t('upload.submit') }}</button>
     </div>
   </form>`,
 })
@@ -37,6 +40,8 @@ export default class CourseFileUploadForm {
   public closeModal = output<UploadResult | undefined>();
   private http = inject(HttpClient);
   private toast = inject(Toast);
+  protected readonly t = inject(I18n).area(COURSE_TEXTS);
+  protected readonly saving = signal(false);
 
   public selectedFile: File | null = null;
 
@@ -53,18 +58,20 @@ export default class CourseFileUploadForm {
 
   onSubmit(event: Event) {
     event.preventDefault();
+    if (this.saving()) return;
     if (!this.selectedFile) {
-      this.toast.showError('Selecciona un archivo para subir.');
+      this.toast.showError(this.t('upload.choose'));
       return;
     }
 
     if (this.form().invalid()) {
-      this.toast.showError('Formulario invalido');
+      this.toast.showError(this.t('upload.invalid'));
       return;
     }
 
     const { permission } = this.formModel();
     const mimeType = this.selectedFile.type || 'application/octet-stream';
+    this.saving.set(true);
 
     this.http
       .post<{ uploadUrl: string; storageKey: string }>('/api/v1/files/upload-url', {
@@ -109,12 +116,12 @@ export default class CourseFileUploadForm {
       )
       .subscribe({
         next: () => {
-          this.toast.showSuccess('Archivo cargado correctamente');
+          this.toast.showSuccess(this.t('upload.uploaded'));
           this.closeModal.emit({ created: true });
         },
-        error: (error) => {
-          console.error(error);
-          this.toast.showError('Error al subir archivo');
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.toast.showError(refusalText(error, this.t('upload.failed')));
         },
       });
   }

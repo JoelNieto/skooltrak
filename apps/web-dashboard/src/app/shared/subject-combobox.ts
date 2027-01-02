@@ -1,5 +1,5 @@
 import { ComboboxOption, Toast, UiCombobox } from '#/ui';
-import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpClient, httpResource } from '@angular/common/http';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -14,7 +14,10 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { toFetchQueryParams } from '../core/fetch-query-params';
+import { I18n } from '../core/i18n/i18n';
+import { COURSES_TEXTS } from '../courses/i18n/courses.texts';
 import { PaginatedResponse } from '../core/pagination-meta';
+import { refusalText } from '../gradebook/refusal-text';
 
 interface SubjectSummary {
   id: string;
@@ -41,11 +44,11 @@ interface SubjectSummary {
       [options]="options()"
       [disabled]="disabled() || creating()"
       [creatable]="creatable()"
-      createLabel="Crear asignatura"
-      placeholder="Buscar o crear asignatura…"
-      ariaLabel="Asignatura"
-      emptyText="Sin asignaturas"
-      hintText="Escribe para buscar o crear una asignatura"
+      [createLabel]="t('pickers.createSubject')"
+      [placeholder]="t('pickers.subjectPlaceholder')"
+      [ariaLabel]="t('filters.subject')"
+      [emptyText]="t('pickers.noSubjects')"
+      [hintText]="t('pickers.subjectHint')"
       (create)="create($event)"
       (touch)="touch.emit()"
     />
@@ -61,6 +64,7 @@ export class SubjectCombobox {
 
   private readonly http = inject(HttpClient);
   private readonly toast = inject(Toast);
+  protected readonly t = inject(I18n).area(COURSES_TEXTS);
   private readonly combobox = viewChild.required(UiCombobox);
 
   protected readonly creating = signal(false);
@@ -92,10 +96,9 @@ export class SubjectCombobox {
       this.created.update((list) => [...list, { value: subject.id, label: subject.name }]);
       this.value.set(subject.id);
       this.subjects.reload();
-      this.toast.showSuccess(`Asignatura "${subject.name}" creada`);
+      this.toast.showSuccess(this.t('pickers.subjectCreated', { name: subject.name }));
     } catch (err) {
-      const message = err instanceof HttpErrorResponse ? err.error?.message : undefined;
-      this.toast.showError(message || 'No se pudo crear la asignatura');
+      this.toast.showError(refusalText(err, this.t('pickers.subjectFailed')));
     } finally {
       this.creating.set(false);
     }

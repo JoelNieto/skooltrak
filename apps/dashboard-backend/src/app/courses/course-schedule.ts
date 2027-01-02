@@ -55,6 +55,17 @@ export interface CourseSchedule {
   times: string | null;
 }
 
+/** The same days and remoteness as codes, for a screen that writes them in its reader's language. */
+export function scheduleDayCodes(slots: ScheduleSlot[]) {
+  const classes = slots.filter((s) => !s.recess);
+  const weekdays = ORDER.filter((d) => classes.some((s) => s.weekday === d));
+  return {
+    weekdays,
+    everyDay: WEEKDAYS.every((d) => weekdays.includes(d)),
+    online: classes.length > 0 && classes.every((s) => s.remote),
+  };
+}
+
 const clock = (hhmm: string) => hhmm.replace(/^0(\d)/, '$1');
 
 export function courseSchedule(slots: ScheduleSlot[], language: Language = 'es'): CourseSchedule | null {

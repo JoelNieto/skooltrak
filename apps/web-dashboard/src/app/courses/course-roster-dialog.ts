@@ -1,7 +1,11 @@
-import { Badge, Button, EmptyState, Icon, ModalFooter, Toast, UiInputGroup } from '#/ui';
-import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Alert, Badge, Button, EmptyState, Icon, ModalFooter, Toast, UiInputGroup } from '#/ui';
+import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
+import { refusalText } from '../gradebook/refusal-text';
+import { COURSE_TEXTS } from './i18n/course.texts';
 
 export interface RosterStudent {
   id: string;
@@ -25,56 +29,63 @@ export interface RosterEntry {
  */
 @Component({
   selector: 'app-course-roster-dialog',
-  imports: [Badge, Button, EmptyState, Icon, UiInputGroup, ModalFooter],
+  imports: [Alert, Badge, Button, EmptyState, Icon, UiInputGroup, ModalFooter],
   template: `
     <div class="flex flex-col gap-5">
       <section aria-labelledby="roster-add" class="flex flex-col gap-2">
-        <h3 id="roster-add" class="text-sm font-semibold text-ink-strong">Agregar estudiante</h3>
+        <h3 id="roster-add" class="text-sm font-semibold text-ink-strong">{{ t('roster.addTitle') }}</h3>
         <label uiInputGroup class="w-full">
           <ui-icon name="search" />
           <input
             type="search"
-            placeholder="Nombre o cédula"
-            aria-label="Buscar estudiante para agregar"
+            [placeholder]="t('roster.searchPlaceholder')"
+            [attr.aria-label]="t('roster.searchLabel')"
             [value]="search()"
             (input)="search.set($any($event.target).value)"
           />
         </label>
         @if (search().trim().length >= 2) {
-          @if (candidates.value(); as list) {
+          @if (found(); as list) {
             @if (list.length) {
-              <ul class="flex max-h-48 flex-col overflow-y-auto rounded-lg border border-line" aria-label="Resultados">
+              <ul class="flex max-h-48 flex-col overflow-y-auto rounded-lg border border-line" [attr.aria-label]="t('roster.results')">
                 @for (s of list; track s.id) {
                   <li class="flex items-center justify-between gap-3 border-b border-line px-3 py-2 last:border-b-0">
                     <div class="min-w-0">
                       <div class="truncate text-sm font-medium text-ink-strong">{{ s.name }}</div>
                       <div class="text-xs text-ink-muted">
-                        {{ s.documentId }} · {{ s.classGroup?.name ?? 'Sin grupo' }}
+                        {{ s.documentId }} · {{ s.classGroup?.name ?? t('roster.noGroup') }}
                       </div>
                     </div>
                     <button uiButton size="sm" variant="secondary" type="button" [disabled]="busy()" (click)="add(s)">
                       <ui-icon name="plus" />
-                      Agregar
+                      {{ t('roster.add') }}
                     </button>
                   </li>
                 }
               </ul>
             } @else {
-              <p class="text-xs text-ink-muted">Ningún estudiante de la escuela coincide, o ya están en el curso.</p>
+              <p class="text-xs text-ink-muted">{{ t('roster.noCandidates') }}</p>
             }
+          } @else if (candidates.error()) {
+            <div uiAlert tone="danger" role="alert">
+              <span class="flex-1">{{ t('roster.searchFailed') }}</span>
+              <button uiButton variant="ghost" size="sm" type="button" (click)="candidates.reload()">
+                {{ t('retry') }}
+              </button>
+            </div>
           }
         }
       </section>
 
       <section aria-labelledby="roster-list" class="flex flex-col gap-2">
         <h3 id="roster-list" class="text-sm font-semibold text-ink-strong">
-          Estudiantes del curso <span class="font-normal text-ink-muted">· {{ activeCount() }}</span>
+          {{ t('roster.students') }} <span class="font-normal text-ink-muted">· {{ activeCount() }}</span>
         </h3>
-        @if (roster.value(); as entries) {
+        @if (entries(); as entries) {
           @if (entries.length) {
             <ul
               class="flex max-h-80 flex-col overflow-y-auto rounded-lg border border-line"
-              aria-label="Estudiantes del curso"
+              [attr.aria-label]="t('roster.students')"
             >
               @for (e of entries; track e.student.id) {
                 <li
@@ -85,17 +96,17 @@ export interface RosterEntry {
                     <div class="flex items-center gap-2">
                       <span class="truncate text-sm font-medium text-ink-strong">{{ e.student.name }}</span>
                       @if (e.excluded) {
-                        <span uiBadge size="sm" tone="warning">Excluido</span>
+                        <span uiBadge size="sm" tone="warning">{{ t('roster.excluded') }}</span>
                       } @else if (e.source === 'MANUAL') {
-                        <span uiBadge size="sm" tone="action">Agregado</span>
+                        <span uiBadge size="sm" tone="action">{{ t('roster.added') }}</span>
                       } @else {
-                        <span uiBadge size="sm">Plan de estudio</span>
+                        <span uiBadge size="sm">{{ t('roster.plan') }}</span>
                       }
                     </div>
                     <div class="text-xs text-ink-muted">
-                      {{ e.student.classGroup?.name ?? 'Sin grupo' }}
+                      {{ e.student.classGroup?.name ?? t('roster.noGroup') }}
                       @if (e.source === 'MANUAL' && e.addedBy) {
-                        · agregado por {{ e.addedBy }}
+                        · {{ t('roster.addedBy', { name: e.addedBy }) }}
                       }
                     </div>
                   </div>
@@ -109,7 +120,7 @@ export interface RosterEntry {
                       (click)="add(e.student)"
                     >
                       <ui-icon name="undo-2" />
-                      Restaurar
+                      {{ t('roster.restore') }}
                     </button>
                   } @else {
                     <button
@@ -118,29 +129,32 @@ export interface RosterEntry {
                       variant="ghost"
                       type="button"
                       [disabled]="busy()"
-                      [attr.aria-label]="'Quitar a ' + e.student.name"
+                      [attr.aria-label]="t('roster.removeName', { name: e.student.name })"
                       (click)="remove(e)"
                     >
                       <ui-icon name="x" />
-                      Quitar
+                      {{ t('roster.remove') }}
                     </button>
                   }
                 </li>
               }
             </ul>
             <p class="text-xs text-ink-muted">
-              Quitar a un estudiante conserva sus calificaciones y entregas; solo deja de verse en el curso.
+              {{ t('roster.note') }}
             </p>
           } @else {
-            <lib-empty-state icon="users" title="Sin estudiantes" description="Agrega estudiantes con la búsqueda." />
+            <lib-empty-state icon="users" [title]="t('roster.empty')" [description]="t('roster.emptyText')" />
           }
         } @else if (roster.error()) {
-          <p class="text-sm text-ink-muted">No se pudo cargar la lista.</p>
+          <div uiAlert tone="danger" role="alert">
+            <span class="flex-1">{{ t('roster.loadFailed') }}</span>
+            <button uiButton variant="ghost" size="sm" type="button" (click)="roster.reload()">{{ t('retry') }}</button>
+          </div>
         }
       </section>
 
       <div uiModalFooter class="flex justify-end">
-        <button uiButton variant="primary" type="button" (click)="closeModal.emit(changed())">Listo</button>
+        <button uiButton variant="primary" type="button" (click)="closeModal.emit(changed())">{{ t('done') }}</button>
       </div>
     </div>
   `,
@@ -150,6 +164,7 @@ export default class CourseRosterDialog {
   readonly closeModal = output<boolean>();
   #http = inject(HttpClient);
   #toast = inject(Toast);
+  protected readonly t = inject(I18n).area(COURSE_TEXTS);
 
   protected readonly search = signal('');
   protected readonly busy = signal(false);
@@ -161,33 +176,36 @@ export default class CourseRosterDialog {
     const search = this.search().trim();
     return search.length >= 2 ? { url: `${this.url()}/candidates`, params: { search } } : undefined;
   });
-  protected readonly activeCount = computed(() => (this.roster.value() ?? []).filter((e) => !e.excluded).length);
+  protected readonly entries = computed(() => loaded(this.roster));
+  protected readonly found = computed(() => loaded(this.candidates));
+  protected readonly activeCount = computed(() => (this.entries() ?? []).filter((e) => !e.excluded).length);
 
   protected async add(student: RosterStudent): Promise<void> {
     await this.#run(
       () => firstValueFrom(this.#http.post(this.url(), { studentId: student.id })),
-      `${student.name} está en el curso`,
+      () => this.t('roster.addedToast', { name: student.name }),
     );
   }
 
   protected async remove(entry: RosterEntry): Promise<void> {
     await this.#run(
       () => firstValueFrom(this.#http.delete(`${this.url()}/${entry.student.id}`)),
-      `${entry.student.name} ya no está en el curso`,
+      () => this.t('roster.removedToast', { name: entry.student.name }),
     );
   }
 
-  async #run(action: () => Promise<unknown>, done: string): Promise<void> {
+  async #run(action: () => Promise<unknown>, done: () => string): Promise<void> {
+    // A second click before the buttons are drawn disabled changes nothing.
+    if (this.busy()) return;
     this.busy.set(true);
     try {
       await action();
       this.changed.set(true);
       this.roster.reload();
       this.candidates.reload();
-      this.#toast.showSuccess(done);
+      this.#toast.showSuccess(done());
     } catch (e) {
-      const body = e instanceof HttpErrorResponse ? e.error : null;
-      this.#toast.showError(typeof body?.message === 'string' ? body.message : 'No se pudo actualizar la lista');
+      this.#toast.showError(refusalText(e, this.t('roster.updateFailed')));
     } finally {
       this.busy.set(false);
     }

@@ -19,6 +19,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CourseAppearanceService, UploadedCover } from './course-appearance.service';
+import { CoverUploadRefusal } from './cover-upload-refusal';
 import { CourseAppearanceInput } from './dto/course-appearance.input';
 import { CourseCoverStorage } from './course-cover-storage';
 import { CourseHomeroomService } from './course-homeroom.service';
@@ -160,7 +161,7 @@ export class CoursesController {
   @Post(':id/cover')
   @RequirePermissions(Perm.CUSTOMIZE_COURSES)
   // The 2 MB rule answers 400 in the service; this only stops absurd uploads early.
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
+  @UseInterceptors(CoverUploadRefusal, FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
   @ApiOperation({ summary: 'Upload the cover photo: JPEG, PNG or WebP, at most 2 MB (FR-ACA-001.3, BR .12)' })

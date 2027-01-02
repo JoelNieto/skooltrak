@@ -1,4 +1,5 @@
 import { COURSE_COLOR_KEYS, SUBJECT_ICON_NAMES } from '@/shared';
+import { validationMessage } from '@/auth/errors';
 import { IsIn, IsOptional } from 'class-validator';
 
 /**
@@ -7,10 +8,10 @@ import { IsIn, IsOptional } from 'class-validator';
  */
 export class CourseAppearanceInput {
   @IsOptional()
-  @IsIn([...COURSE_COLOR_KEYS, null], { message: 'Color de curso inválido' })
+  @IsIn([...COURSE_COLOR_KEYS, null], validationMessage('courses.colorInvalid'))
   color?: string | null;
 
   @IsOptional()
-  @IsIn([...SUBJECT_ICON_NAMES, null], { message: 'Ícono de curso inválido' })
+  @IsIn([...SUBJECT_ICON_NAMES, null], validationMessage('courses.iconInvalid'))
   icon?: string | null;
 }

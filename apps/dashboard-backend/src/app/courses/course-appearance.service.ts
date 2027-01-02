@@ -1,4 +1,5 @@
 import { AuthUserContext } from '@/auth';
+import { apiError, errorText } from '@/auth/errors';
 import { isCourseColor, SUBJECT_ICON_NAMES } from '@/shared';
 import { CourseColor } from '@generated/prisma';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
@@ -6,10 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma.service';
 import { CourseCoverStorage } from './course-cover-storage';
 
-export const CUSTOMIZE_DENIED = 'Solo el docente del curso o un administrador puede personalizarlo';
-export const COLOR_INVALID = 'Color de curso inválido';
-export const ICON_INVALID = 'Ícono de curso inválido';
-export const COVER_INVALID = 'La portada debe ser una imagen JPEG, PNG o WebP de hasta 2 MB';
+export const CUSTOMIZE_DENIED = errorText('courses.customizeDenied');
+export const COLOR_INVALID = errorText('courses.colorInvalid');
+export const ICON_INVALID = errorText('courses.iconInvalid');
+export const COVER_INVALID = errorText('courses.coverInvalid');
 export const COVER_MAX_BYTES = 2 * 1024 * 1024;
 const COVER_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
@@ -40,9 +41,9 @@ export class CourseAppearanceService {
   ) {
     await this.assertCanCustomize(user, courseId);
     const { color, icon } = input;
-    if (color != null && !isCourseColor(color)) throw new BadRequestException(COLOR_INVALID);
+    if (color != null && !isCourseColor(color)) throw new BadRequestException(apiError('courses.colorInvalid'));
     if (icon != null && !(SUBJECT_ICON_NAMES as readonly string[]).includes(icon))
-      throw new BadRequestException(ICON_INVALID);
+      throw new BadRequestException(apiError('courses.iconInvalid'));
     const updated = await this.prisma.course.update({
       where: { id: courseId },
       data: {
@@ -57,7 +58,7 @@ export class CourseAppearanceService {
   async uploadCover(user: AuthUserContext | undefined, courseId: string, file: UploadedCover | undefined) {
     const course = await this.assertCanCustomize(user, courseId);
     const ext = file ? COVER_TYPES[file.mimetype] : undefined;
-    if (!file || !ext || file.size > COVER_MAX_BYTES || file.size === 0) throw new BadRequestException(COVER_INVALID);
+    if (!file || !ext || file.size > COVER_MAX_BYTES || file.size === 0) throw new BadRequestException(apiError('courses.coverInvalid'));
 
     const key = `course-covers/${courseId}/${randomUUID()}.${ext}`;
     await this.storage.put(key, file.buffer, file.mimetype);
@@ -79,19 +80,19 @@ export class CourseAppearanceService {
 
   /** BR .12: an admin of the course's organization, or its own teacher; 403 otherwise. */
   private async assertCanCustomize(user: AuthUserContext | undefined, courseId: string) {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
       select: { organizationId: true, teacherId: true, coverKey: true },
     });
-    if (!course) throw new NotFoundException('Curso no encontrado');
-    if (course.organizationId !== user.organizationId) throw new ForbiddenException(CUSTOMIZE_DENIED);
+    if (!course) throw new NotFoundException(apiError('access.courseNotFound'));
+    if (course.organizationId !== user.organizationId) throw new ForbiddenException(apiError('courses.customizeDenied'));
     if (ADMIN_ROLES.has(user.role?.toUpperCase() ?? '')) return course;
     const teacher = await this.prisma.teacher.findFirst({
       where: { userId: user.userId, organizationId: course.organizationId },
       select: { id: true },
     });
-    if (!teacher || teacher.id !== course.teacherId) throw new ForbiddenException(CUSTOMIZE_DENIED);
+    if (!teacher || teacher.id !== course.teacherId) throw new ForbiddenException(apiError('courses.customizeDenied'));
     return course;
   }
 }

@@ -1,8 +1,8 @@
 import { AuthUserContext } from '@/auth';
+import { apiError } from '@/auth/errors';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { enrolledIn } from './course-roster';
-import { COURSE_DENIED } from './courses.service';
 
 const ADMIN_ROLES = new Set(['ORG_ADMIN', 'ADMIN', 'SYSADMIN']);
 
@@ -35,12 +35,12 @@ export class CourseAccessService {
 
   /** Throws 403 "No tienes acceso a este curso" unless BR .3 lets the caller see the course. */
   async viewer(user: AuthUserContext | undefined, courseId: string, studentId?: string): Promise<CourseViewer> {
-    if (!user?.userId) throw new ForbiddenException('Not authenticated');
+    if (!user?.userId) throw new ForbiddenException(apiError('access.notAuthenticated'));
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
       select: { organizationId: true, teacherId: true },
     });
-    if (!course) throw new NotFoundException('Curso no encontrado');
+    if (!course) throw new NotFoundException(apiError('access.courseNotFound'));
     const organizationId = course.organizationId;
     const role = user.role?.toUpperCase() ?? '';
     const sameOrg = user.organizationId === organizationId;
@@ -65,7 +65,7 @@ export class CourseAccessService {
         orderBy: [{ firstName: 'asc' }, { fatherName: 'asc' }],
       });
       if (student) return { kind: 'HOMEROOM', organizationId, student, userId: user.userId };
-      throw new ForbiddenException(COURSE_DENIED);
+      throw new ForbiddenException(apiError('courses.denied'));
     }
 
     if (sameOrg && role === 'STUDENT') {
@@ -74,7 +74,7 @@ export class CourseAccessService {
         select: STUDENT_SELECT,
       });
       if (student) return { kind: 'STUDENT', organizationId, student };
-      throw new ForbiddenException(COURSE_DENIED);
+      throw new ForbiddenException(apiError('courses.denied'));
     }
 
     if (role === 'PARENT') {
@@ -92,6 +92,6 @@ export class CourseAccessService {
       if (child) return { kind: 'PARENT', organizationId, student: child };
     }
 
-    throw new ForbiddenException(COURSE_DENIED);
+    throw new ForbiddenException(apiError('courses.denied'));
   }
 }

@@ -27,6 +27,7 @@ import { ownTeacherEditGuard } from './teachers/teacher-own';
 // Feature texts, imported dynamically so they stay out of the first page.
 const familyTexts = () => import('./parent/i18n/family.texts').then((m) => m.FAMILY_TEXTS);
 const coursesTexts = () => import('./courses/i18n/courses.texts').then((m) => m.COURSES_TEXTS);
+const courseTexts = () => import('./courses/i18n/course.texts').then((m) => m.COURSE_TEXTS);
 const scheduleTexts = () => import('./schedule/i18n/schedule.texts').then((m) => m.SCHEDULE_TEXTS);
 const studentTexts = () => import('./students/i18n/student.texts').then((m) => m.STUDENT_TEXTS);
 const assignmentsTexts = () => import('./assignments/i18n/assignments.texts').then((m) => m.ASSIGNMENTS_TEXTS);
@@ -268,9 +269,11 @@ export const DASHBOARD_ROUTES: Route[] = [
         canActivate: [permissionGuard('VIEW_COURSES')],
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./courses/course'),
+        // Its title until the course, whose name it then takes, arrives.
+        data: translatedTitle('nav.courses'),
         // Its Canales tab embeds a channel, its Quizzes tab lists quizzes, its grades tab is the gradebook and
-        // it has an attendance tab.
-        ...withTexts(channelsTexts, quizzesTexts, gradebookTexts, attendanceTexts),
+        // it has an attendance tab. Kinds of work are named as in assignments.
+        ...withTexts(courseTexts, assignmentsTexts, channelsTexts, quizzesTexts, gradebookTexts, attendanceTexts),
       },
       {
         path: 'financial-module',
@@ -685,6 +688,8 @@ export const DASHBOARD_ROUTES: Route[] = [
           {
             path: 'courses',
             loadComponent: () => import('./admin/pages/courses'),
+            // Its filters are the ones of the staff's course list.
+            ...withTexts(coursesTexts),
           },
           {
             path: 'class-groups',

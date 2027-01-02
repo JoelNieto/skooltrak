@@ -1,7 +1,9 @@
 import { ComboboxOption, UiCombobox } from '#/ui';
 import { httpResource } from '@angular/common/http';
-import { booleanAttribute, Component, computed, input, model, output, viewChild } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input, model, output, viewChild } from '@angular/core';
 import { toFetchQueryParams } from '../core/fetch-query-params';
+import { I18n } from '../core/i18n/i18n';
+import { COURSES_TEXTS } from '../courses/i18n/courses.texts';
 import { PaginatedResponse } from '../core/pagination-meta';
 
 interface TeacherSummary {
@@ -26,10 +28,10 @@ export const NO_TEACHER = 'none';
       [(value)]="value"
       [options]="options()"
       [disabled]="disabled()"
-      placeholder="Buscar docente…"
-      ariaLabel="Docente"
-      emptyText="Sin docentes"
-      hintText="Escribe para buscar un docente"
+      [placeholder]="t('pickers.teacherPlaceholder')"
+      [ariaLabel]="t('filters.teacher')"
+      [emptyText]="t('pickers.noTeachers')"
+      [hintText]="t('pickers.teacherHint')"
       (touch)="touch.emit()"
     />
   `,
@@ -44,6 +46,7 @@ export class TeacherCombobox {
   readonly touch = output<void>();
 
   private readonly combobox = viewChild.required(UiCombobox);
+  protected readonly t = inject(I18n).area(COURSES_TEXTS);
 
   private readonly teachers = httpResource<PaginatedResponse<TeacherSummary>>(() => ({
     url: '/api/v1/teachers',
@@ -52,7 +55,7 @@ export class TeacherCombobox {
 
   protected readonly options = computed<ComboboxOption[]>(() => {
     const loaded = (this.teachers.value()?.data ?? []).map((t) => ({ value: t.id, label: t.name }));
-    return this.withNone() ? [{ value: NO_TEACHER, label: 'Sin docente' }, ...loaded] : loaded;
+    return this.withNone() ? [{ value: NO_TEACHER, label: this.t('filters.noTeacher') }, ...loaded] : loaded;
   });
 
   focus(options?: FocusOptions): void {

@@ -13,6 +13,8 @@ import {
   UiTablePanel,
   UiTableSearch,
   UiTableToolbar,
+  Alert,
+  Button,
 } from '#/ui';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
@@ -22,6 +24,8 @@ import { loaded } from '../core/loaded';
 import { PaginatedResponse } from '../core/pagination-meta';
 import Auth from '../auth/auth';
 import Store from '../core/store';
+import { I18n } from '../core/i18n/i18n';
+import { COURSES_TEXTS } from './i18n/courses.texts';
 import { CourseFilterChips, CourseFilterMenu, CourseFilterState, CourseQuickChips } from './course-filters';
 import MyCoursesPage from './my-courses';
 
@@ -64,8 +68,10 @@ type HomeroomSection = {
 @Component({
   selector: 'app-courses',
   imports: [
+    Alert,
     Breadcrumbs,
     Badge,
+    Button,
     Card,
     CardBody,
     CardTitle,
@@ -89,14 +95,14 @@ type HomeroomSection = {
       <!-- ACA-001-S02, S05: students and parents get Mis cursos; staff get this list (FR .9, S14). -->
       <app-my-courses />
     } @else {
-      <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Cursos' }]" />
-      <h1 class="text-2xl font-semibold mb-2">Cursos</h1>
+      <ui-breadcrumbs [items]="[{ label: t('home'), link: '/' }, { label: t('courses') }]" />
+      <h1 class="text-2xl font-semibold mb-2">{{ t('courses') }}</h1>
       <!-- ACA-002 FR .10, .11: the same filters as /admin/courses; teachers get the subset (BR .12). -->
       <ui-table-panel>
-        <ui-table-toolbar label="Filtrar cursos">
-          <ui-table-search [query]="query" placeholder="Buscar por nombre o código" />
+        <ui-table-toolbar [label]="t('staff.filter')">
+          <ui-table-search [query]="query" [placeholder]="t('staff.search')" />
           <app-course-filter-menu [state]="filters" />
-          <ui-table-count [total]="total()" one="curso" other="cursos" />
+          <ui-table-count [total]="total()" [one]="t('staff.one')" [other]="t('staff.many')" />
           @if (query.activeFilters()) {
             <app-course-filter-chips uiToolbarChips [state]="filters" />
           }
@@ -107,7 +113,12 @@ type HomeroomSection = {
         <lib-loader />
       }
       @if (coursesListResource.error()) {
-        <p>Error al cargar cursos</p>
+        <div uiAlert tone="danger" role="alert" class="mt-4">
+          <span class="flex-1">{{ t('staff.loadFailed') }}</span>
+          <button uiButton variant="ghost" size="sm" type="button" (click)="coursesListResource.reload()">
+            {{ t('retry') }}
+          </button>
+        </div>
       }
       @if (coursesListResource.hasValue()) {
         <div class="flex flex-col md:grid md:grid-cols-2 lg:grid-cols-4 gap-5 mt-4">
@@ -156,7 +167,7 @@ type HomeroomSection = {
                         <span class="text-xs">?</span>
                       </div>
                     </div>
-                    Sin docente asignado
+                    {{ t('noTeacher') }}
                   </div>
                 }
               </div>
@@ -165,16 +176,16 @@ type HomeroomSection = {
             <div class="col-span-full">
               @if (query.filtered()) {
                 <lib-empty-state
-                  title="Sin resultados"
-                  description="Nada coincide con la búsqueda o los filtros."
+                  [title]="t('staff.noResults')"
+                  [description]="t('staff.noResultsText')"
                   icon="search-x"
-                  actionLabel="Limpiar filtros"
+                  [actionLabel]="t('staff.clearFilters')"
                   (action)="query.clear()"
                 />
               } @else {
                 <lib-empty-state
-                  title="No se encontraron cursos"
-                  description="Aún no hay cursos para mostrar."
+                  [title]="t('staff.none')"
+                  [description]="t('staff.noneText')"
                   icon="search"
                 />
               }
@@ -183,14 +194,22 @@ type HomeroomSection = {
         </div>
       }
       <ui-paginator class="mt-4" [query]="query" [total]="total()" />
+      @if (homeroomCourses.error()) {
+        <div uiAlert tone="danger" role="alert" class="mt-8">
+          <span class="flex-1">{{ t('staff.homeroomFailed') }}</span>
+          <button uiButton variant="ghost" size="sm" type="button" (click)="homeroomCourses.reload()">
+            {{ t('retry') }}
+          </button>
+        </div>
+      }
       @for (section of homeroomSections(); track section.group.id) {
         <!-- FR-ACA-001.18: a homeroom teacher's colleagues' courses, read-only (BR .16). -->
         <section class="mt-8" [attr.aria-labelledby]="'homeroom-' + section.group.id">
           <h2 [id]="'homeroom-' + section.group.id" class="text-lg font-semibold text-ink-strong">
-            Cursos de {{ section.group.name }}
+            {{ t('staff.homeroomOf', { group: section.group.name }) }}
           </h2>
           <p class="mb-3 text-sm text-ink-muted">
-            Eres docente consejero de este grupo: ves sus cursos en modo de solo lectura.
+            {{ t('staff.homeroomText') }}
           </p>
           <div class="flex flex-col md:grid md:grid-cols-2 lg:grid-cols-4 gap-5">
             @for (course of section.courses; track course.id) {
@@ -202,14 +221,13 @@ type HomeroomSection = {
                     </span>
                   }
                   <span uiBadge size="sm" class="absolute top-2 right-2 bg-surface-1 text-ink-strong">
-                    <ui-icon name="eye" /> Solo lectura
+                    <ui-icon name="eye" /> {{ t('staff.readOnly') }}
                   </span>
                 </ui-course-cover>
                 <div uiCardBody class="p-3">
                   <h3 uiCardTitle class="text-sm line-clamp-2">{{ course.name || course.subject.name }}</h3>
                   <div class="text-xs text-ink-muted">
-                    {{ course.teacher?.name ?? 'Sin docente asignado' }} · {{ course.students }}
-                    {{ course.students === 1 ? 'estudiante' : 'estudiantes' }}
+                    {{ studentsLine(course) }}
                   </div>
                 </div>
               </a>
@@ -223,6 +241,7 @@ type HomeroomSection = {
 export default class Courses {
   #store = inject(Store);
   protected readonly auth = inject(Auth);
+  protected readonly t = inject(I18n).area(COURSES_TEXTS);
   total = computed(() => loaded(this.coursesListResource)?.meta.total ?? 0);
 
   /**
@@ -242,6 +261,14 @@ export default class Courses {
     this.auth.isTeacher() ? '/api/v1/courses/homeroom' : undefined,
   );
   protected readonly homeroomSections = computed(() => loaded(this.homeroomCourses) ?? []);
+
+  /** "Olga Docente · 2 estudiantes", under a homeroom course. */
+  protected studentsLine(course: HomeroomSection['courses'][number]): string {
+    const teacher = course.teacher?.name ?? this.t('noTeacher');
+    return course.students === 1
+      ? this.t('staff.oneStudent', { teacher })
+      : this.t('staff.manyStudents', { teacher, count: course.students });
+  }
 
   protected coursesListResource = httpResource<PaginatedResponse<CourseRow>>(() => {
     const schoolId = this.#store.currentSchoolId();

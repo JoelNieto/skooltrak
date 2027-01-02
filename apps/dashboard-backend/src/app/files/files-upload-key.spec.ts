@@ -79,7 +79,7 @@ describe('FilesService: the key of an upload', () => {
   ])('refuses %s and writes nothing', async (_label, key) => {
     const { create, prisma } = build();
 
-    await expect(create(key)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(create(key)).rejects.toThrow(new BadRequestException('El archivo no es válido. Súbelo de nuevo.'));
 
     expect(prisma.file.create).not.toHaveBeenCalled();
   });
@@ -87,7 +87,9 @@ describe('FilesService: the key of an upload', () => {
   it('refuses a course of another organization and writes nothing', async () => {
     const { create, prisma } = build();
 
-    await expect(create(`courses/c-2/u-1/${NAME}`)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(create(`courses/c-2/u-1/${NAME}`)).rejects.toThrow(
+      new ForbiddenException('El curso no pertenece a tu organización'),
+    );
 
     expect(prisma.file.create).not.toHaveBeenCalled();
   });

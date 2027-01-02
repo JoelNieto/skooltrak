@@ -323,7 +323,7 @@ export default class Assignment {
     const dueRows = sources.map((s) => ({
       ...s,
       ...dueParts(s.date, tz, formats),
-      state: dueState(s.date, tz, formats, now, this.t),
+      state: dueState(s.date, tz, formats, this.t, now),
     }));
     const next = dueRows.find((r) => !r.state.past) ?? dueRows[dueRows.length - 1] ?? null;
 

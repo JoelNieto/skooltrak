@@ -4,10 +4,12 @@ import { RouterLink } from '@angular/router';
 import Auth from '../auth/auth';
 import { PersonPhoto } from '../core/person-photo';
 import { studentPhotoUrls } from '../core/student-photo-urls';
+import { I18n } from '../core/i18n/i18n';
+import { COURSE_TEXTS } from './i18n/course.texts';
 
 /** `GET /api/v1/courses/:id/participants` (ACA-001-S08, FR .15). */
 export interface CourseParticipants {
-  teachers: { id: string; name: string; initials: string; color: string | null; roles: string[] }[];
+  teachers: { id: string; name: string; initials: string; color: string | null; roles: ('TEACHER' | 'HOMEROOM')[] }[];
   students: { id: string; name: string; initials: string }[];
   count: number;
 }
@@ -26,15 +28,15 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
       <ui-icon name="search" />
       <input
         type="search"
-        placeholder="Buscar por nombre"
-        aria-label="Buscar participante"
+        [placeholder]="t('participants.search')"
+        [attr.aria-label]="t('participants.searchLabel')"
         [value]="query()"
         (input)="query.set($any($event.target).value)"
       />
     </label>
 
     <section aria-labelledby="participants-teachers" class="mb-6">
-      <h3 id="participants-teachers" class="mb-2 text-sm font-semibold text-ink-strong">Docentes</h3>
+      <h3 id="participants-teachers" class="mb-2 text-sm font-semibold text-ink-strong">{{ t('participants.teachers') }}</h3>
       <ul class="flex flex-col">
         @for (teacher of teachers(); track teacher.id) {
           <li class="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
@@ -49,12 +51,12 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
               <span class="flex-1 text-sm text-ink-strong">{{ teacher.name }}</span>
             }
             @for (role of teacher.roles; track role) {
-              <span uiBadge size="sm" [tone]="role === 'Docente consejero' ? 'info' : 'neutral'">{{ role }}</span>
+              <span uiBadge size="sm" [tone]="role === 'HOMEROOM' ? 'info' : 'neutral'">{{ t(role === 'HOMEROOM' ? 'participants.HOMEROOM' : 'participants.TEACHER') }}</span>
             }
           </li>
         } @empty {
           <li class="text-sm text-ink-muted">
-            {{ query() ? 'Ningún docente coincide.' : 'No hay docente asignado.' }}
+            {{ query() ? t('participants.noTeacherMatch') : t('participants.noTeacher') }}
           </li>
         }
       </ul>
@@ -63,7 +65,7 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
     @if (data().students.length) {
       <section aria-labelledby="participants-students">
         <h3 id="participants-students" class="mb-2 text-sm font-semibold text-ink-strong">
-          Estudiantes <span class="font-normal text-ink-muted">· {{ data().students.length }}</span>
+          {{ t('participants.students') }} <span class="font-normal text-ink-muted">· {{ data().students.length }}</span>
         </h3>
         <ul class="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
           @for (student of students(); track student.id) {
@@ -72,16 +74,17 @@ const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
               <span class="text-sm text-ink">{{ student.name }}</span>
             </li>
           } @empty {
-            <li class="col-span-full text-sm text-ink-muted">Ningún estudiante coincide con la búsqueda.</li>
+            <li class="col-span-full text-sm text-ink-muted">{{ t('participants.noStudentMatch') }}</li>
           }
         </ul>
       </section>
     } @else if (!data().teachers.length) {
-      <lib-empty-state title="Sin participantes" description="Este curso aún no tiene participantes." icon="users" />
+      <lib-empty-state [title]="t('participants.empty')" [description]="t('participants.emptyText')" icon="users" />
     }
   `,
 })
 export class CourseParticipantsList {
+  protected readonly t = inject(I18n).area(COURSE_TEXTS);
   readonly data = input.required<CourseParticipants>();
   /** Teachers' names open their profile for whoever may read it (PPL-003-S02: families reach it from the course). */
   protected readonly auth = inject(Auth);

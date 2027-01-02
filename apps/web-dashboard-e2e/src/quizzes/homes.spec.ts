@@ -6,8 +6,8 @@ import { close, grade, handIn, headersOf, makeQuiz, makeSchool, removeSchools, S
  * ACA-004-S08 — quizzes on the homes, in the course and in the notifications.
  * docs/product/slices/ACA-004-S08-homes-notifications.md
  *
- * Each test makes a school of its own (see `quiz-school.ts`) and removes it. The course page is in Spanish in both
- * languages until its LOC-001 slice.
+ * Each test makes a school of its own (see `quiz-school.ts`) and removes it. The teacher's home and the course
+ * page follow their reader's language.
  */
 const TEXTS = {
   es: {

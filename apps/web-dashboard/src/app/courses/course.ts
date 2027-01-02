@@ -20,6 +20,7 @@ import {
   UiRowActions,
   Formats,
 } from '#/ui';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -27,6 +28,11 @@ import AssignmentForm from '../assignments/assignment-form';
 import CourseAttendance from '../attendance/course-attendance';
 import Auth from '../auth/auth';
 import { isValidId } from '../core/validators';
+import { ASSIGNMENTS_TEXTS } from '../assignments/i18n/assignments.texts';
+import { I18n } from '../core/i18n/i18n';
+import { loaded } from '../core/loaded';
+import { TranslatedTitleStrategy } from '../core/title.strategy';
+import { COURSE_TEXTS } from './i18n/course.texts';
 import GradebookGrid from '../gradebook/gradebook-grid';
 import { ParentContext } from '../parent/parent-context.service';
 import CourseAssignments from './course-assignments';
@@ -44,14 +50,16 @@ import {
   askChannel,
   assignmentDueText,
   ChannelAssignment,
+  channelKindText,
   ChannelViewer,
+  CourseChannel,
   courseChannels,
   newCount,
   openChannelId,
   toAnswerTotal,
 } from './course-channels';
 import Channel from '../communication/channel';
-import { CourseWork, WORK_TYPES } from './course-work';
+import { CourseWork, WORK_ICONS, workType } from './course-work';
 import { CourseQuizzes } from '../quizzes/course-quizzes';
 import { CommunicationApi } from '../communication/communication-api';
 import type { ChannelSummary } from '@/shared';
@@ -85,11 +93,22 @@ type CourseVm = {
   /** The student's group (students and parents). */
   classGroup?: { id: string; name: string } | null;
   /** BR-ACA-001.9 for the student's group; null for staff. */
-  schedule?: { days: string; place: string | null; times: string | null } | null;
+  schedule?: {
+    days: string;
+    place: string | null;
+    times: string | null;
+    /** The class days in week order and whether every slot is remote, to write them in the reader's language. */
+    weekdays?: Weekday[];
+    everyDay?: boolean;
+    online?: boolean;
+  } | null;
 };
+
+type Weekday = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 
 @Component({
   imports: [
+    NgTemplateOutlet,
     Alert,
     UiSelect,
     EmptyState,
@@ -126,19 +145,17 @@ type CourseVm = {
       <!-- BR-ACA-001.3 -->
       <div class="mt-4">
         <lib-empty-state
-          [title]="forbidden() ? 'No tienes acceso a este curso' : 'No se pudo cargar el curso'"
-          [description]="
-            forbidden() ? 'Solo lo ven sus estudiantes, sus familias y su personal.' : 'Inténtalo de nuevo más tarde.'
-          "
+          [title]="forbidden() ? t('page.forbidden') : t('page.loadFailed')"
+          [description]="forbidden() ? t('page.forbiddenText') : t('page.tryLater')"
           icon="circle-alert"
         />
-        <p class="mt-2 text-center"><a routerLink="/courses" class="link link-primary">Volver a Mis cursos</a></p>
+        <p class="mt-2 text-center"><a routerLink="/courses" class="link link-primary">{{ t('page.back') }}</a></p>
       </div>
     }
     @if (courseResource.hasValue() && courseResource.value()?.id) {
       @let course = transformedCourse()!;
       <div>
-        <ui-breadcrumbs [items]="[{ label: 'Inicio', link: '/' }, { label: 'Cursos', link: '/courses' }]" />
+        <ui-breadcrumbs [items]="[{ label: t('home'), link: '/' }, { label: t('courses'), link: '/courses' }]" />
         <div uiTabs class="mt-4 flex flex-col gap-4">
           <!-- FR-ACA-001.10: the cover as a banner, then name, area, group, teacher, schedule and room. -->
           <section uiCard class="overflow-hidden" aria-labelledby="course-title">
@@ -157,7 +174,7 @@ type CourseVm = {
                   (click)="customize()"
                 >
                   <ui-icon name="palette" />
-                  Personalizar
+                  {{ t('page.customize') }}
                 </button>
               }
             </ui-course-cover>
@@ -188,24 +205,24 @@ type CourseVm = {
                         </span>
                       </span>
                       @if (course.teacher.id && auth.hasPermission('VIEW_TEACHERS')) {
-                        Prof.
+                        {{ t('page.teacher', { name: '' }) }}
                         <a class="link link-hover" [routerLink]="['/teachers', course.teacher.id]">{{ course.teacher.name }}</a>
                       } @else {
-                        Prof. {{ course.teacher.name }}
+                        {{ t('page.teacher', { name: course.teacher.name ?? '' }) }}
                       }
                     </span>
                   } @else {
-                    <span class="text-ink-subtle">No hay docente asignado</span>
+                    <span class="text-ink-subtle">{{ t('page.noTeacher') }}</span>
                   }
                   @if (course.schedule; as schedule) {
                     <span class="flex items-center gap-1.5">
                       <ui-icon name="calendar-days" class="text-base text-ink-muted" />
-                      {{ schedule.days }}{{ schedule.times ? ' · ' + schedule.times : '' }}
+                      {{ scheduleDays(schedule) }}{{ schedule.times ? ' · ' + schedule.times : '' }}
                     </span>
                     @if (schedule.place) {
                       <span class="flex items-center gap-1.5">
                         <ui-icon name="map-pin" class="text-base text-ink-muted" />
-                        {{ schedule.place }}
+                        {{ schedule.online ? t('schedule.online') : schedule.place }}
                       </span>
                     }
                   }
@@ -220,20 +237,20 @@ type CourseVm = {
                 @if (hasSecondaryActions()) {
                   <ui-row-actions
                     [actions]="secondaryActions()"
-                    triggerText="Más acciones"
+                    [triggerText]="t('page.moreActions')"
                     (action)="onMenuAction($event)"
                   />
                 }
                 @if (canAddAssignment()) {
                   <button uiButton variant="primary" type="button" (click)="addAssignment()">
                     <ui-icon name="clipboard-plus" />
-                    Nueva asignación
+                    {{ t('page.newAssignment') }}
                   </button>
                 } @else if (ask(); as channel) {
                   <!-- FR-ACA-001.25: the course conversation, where the student replies under the latest post. -->
                   <button uiButton variant="primary" type="button" (click)="openInTab(channel.id)">
                     <ui-icon name="message-circle" />
-                    Preguntar en el curso
+                    {{ t('page.ask') }}
                   </button>
                 }
               </div>
@@ -244,34 +261,36 @@ type CourseVm = {
               uiTabList
               variant="line"
               [(selectedTab)]="tab"
-              aria-label="Secciones del curso"
+              [attr.aria-label]="t('tab.label')"
               class="border-t border-line px-4 max-sm:[&_button]:h-auto max-sm:[&_button]:min-h-16 max-sm:[&_button]:content-center max-sm:[&_button]:py-2 md:px-6"
             >
               @if (family()) {
                 <!-- FR-ACA-001.11: Resumen · Asignaciones · Calificaciones · Participantes · Recursos -->
                 <button uiTab value="overview">
                   <ui-icon name="house" class="text-xl" />
-                  Resumen
+                  {{ t('tab.overview') }}
                 </button>
                 <button uiTab value="work">
                   <ui-icon name="clipboard-list" class="text-xl" />
                   <span class="inline-flex items-center gap-1.5">
-                    Asignaciones
-                    @if (work.value()?.pending) {
-                      <span uiBadge size="sm" tone="warning">{{ work.value()?.pending }} pendientes</span>
+                    {{ t('tab.work') }}
+                    @if (pending(); as count) {
+                      <span uiBadge size="sm" tone="warning">
+                        {{ count === 1 ? t('tab.onePending') : t('tab.manyPending', { count }) }}
+                      </span>
                     }
                   </span>
                 </button>
                 <button uiTab value="grades">
                   <ui-icon name="star" class="text-xl" />
-                  Calificaciones
+                  {{ t('tab.grades') }}
                 </button>
                 @if (showChannels()) {
                   <!-- FR-ACA-001.21 -->
                   <button uiTab value="channels">
                     <ui-icon name="message-circle" class="text-xl" />
                     <span class="inline-flex items-center gap-1.5">
-                      Canales
+                      {{ t('tab.channels') }}
                       @if (channelsUnread()) {
                         <span uiBadge tone="new" size="sm">{{ newCount(channelsUnread()) }}</span>
                       }
@@ -281,33 +300,33 @@ type CourseVm = {
                 <button uiTab value="participants">
                   <ui-icon name="users" class="text-xl" />
                   <span class="inline-flex items-center gap-1.5">
-                    Participantes
-                    @if (participants.value()?.count) {
-                      <span class="text-xs text-ink-muted">· {{ participants.value()?.count }}</span>
+                    {{ t('tab.participants') }}
+                    @if (headCount()) {
+                      <span class="text-xs text-ink-muted">· {{ headCount() }}</span>
                     }
                   </span>
                 </button>
                 <button uiTab value="files">
                   <ui-icon name="folder-heart" class="text-xl" />
-                  Recursos
+                  {{ t('tab.resources') }}
                 </button>
               } @else {
                 <button uiTab value="grades">
                   <ui-icon name="star" class="text-xl" />
                   @if (auth.isTeacher() || auth.isAdmin()) {
-                    Libro de calificaciones
+                    {{ t('tab.gradebook') }}
                   } @else {
-                    Calificaciones
+                    {{ t('tab.grades') }}
                   }
                 </button>
                 <button uiTab value="calendar">
                   <ui-icon name="calendar-days" class="text-xl" />
-                  Calendario
+                  {{ t('tab.calendar') }}
                 </button>
                 @if (auth.isTeacher() || auth.isAdmin()) {
                   <button uiTab value="attendance">
                     <ui-icon name="user-check" class="text-xl" />
-                    Asistencia
+                    {{ t('tab.attendance') }}
                   </button>
                 }
                 @if (showChannels()) {
@@ -315,10 +334,10 @@ type CourseVm = {
                   <button uiTab value="channels">
                     <ui-icon name="message-circle" class="text-xl" />
                     <span class="inline-flex items-center gap-1.5">
-                      Canales
+                      {{ t('tab.channels') }}
                       @if (channelsToAnswer()) {
                         <!-- FR-ACA-001.28 -->
-                        <span uiBadge tone="new" size="sm">{{ channelsToAnswer() }} por responder</span>
+                        <span uiBadge tone="new" size="sm">{{ t('tab.toAnswer', { count: channelsToAnswer() }) }}</span>
                       }
                     </span>
                   </button>
@@ -326,26 +345,26 @@ type CourseVm = {
                 <button uiTab value="participants">
                   <ui-icon name="users" class="text-xl" />
                   <span class="inline-flex items-center gap-1.5">
-                    Participantes
-                    @if (participants.value()?.count) {
-                      <span class="text-xs text-ink-muted">· {{ participants.value()?.count }}</span>
+                    {{ t('tab.participants') }}
+                    @if (headCount()) {
+                      <span class="text-xs text-ink-muted">· {{ headCount() }}</span>
                     }
                   </span>
                 </button>
                 <button uiTab value="files">
                   <ui-icon name="folder-heart" class="text-xl" />
-                  Archivos
+                  {{ t('tab.files') }}
                 </button>
                 @if (quizzes()) {
                   <button uiTab value="quizzes">
                     <ui-icon name="list-checks" class="text-xl" />
-                    Quizzes
+                    {{ t('tab.quizzes') }}
                   </button>
                 }
                 @if (auth.isTeacher() || auth.isAdmin()) {
                   <button uiTab value="weights">
                     <ui-icon name="scale" class="text-xl" />
-                    Ponderación
+                    {{ t('tab.weighting') }}
                   </button>
                 }
               }
@@ -356,18 +375,18 @@ type CourseVm = {
             <div uiAlert tone="info" class="flex flex-wrap items-center justify-between gap-3">
               <span class="flex items-center gap-2">
                 <ui-icon name="eye" />
-                Vista de docente consejero: solo lectura, con las calificaciones publicadas.
+                {{ t('page.homeroomView') }}
               </span>
               <label class="flex items-center gap-2 text-sm">
-                Estudiante
+                {{ t('page.student') }}
                 <select
                   uiSelect
                   size="sm"
-                  aria-label="Estudiante del grupo"
+                  [attr.aria-label]="t('page.groupStudent')"
                   [value]="homeroomStudentId() ?? ''"
                   (change)="homeroomStudentId.set($any($event.target).value)"
                 >
-                  @for (s of participants.value()?.students ?? []; track s.id) {
+                  @for (s of members()?.students ?? []; track s.id) {
                     <option [value]="s.id" [selected]="s.id === homeroomStudentId()">{{ s.name }}</option>
                   }
                 </select>
@@ -377,7 +396,7 @@ type CourseVm = {
           @if (family()) {
             <div uiTabPanel uiCard value="overview" class="p-6">
               <ng-template uiTabContent>
-                @if (work.value(); as w) {
+                @if (studentWork(); as w) {
                   <app-course-overview
                     [work]="w"
                     [teacher]="$any(course.teacher) ?? null"
@@ -389,9 +408,9 @@ type CourseVm = {
                       <!-- FR-ACA-001.22: hidden when the course has no open channels. -->
                       <section courseOverviewAside aria-labelledby="overview-channels">
                         <div class="mb-2 flex items-center justify-between">
-                          <h3 id="overview-channels" class="text-sm font-semibold text-ink-strong">Canales</h3>
+                          <h3 id="overview-channels" class="text-sm font-semibold text-ink-strong">{{ t('tab.channels') }}</h3>
                           <button type="button" class="link link-primary text-sm" (click)="tab.set('channels')">
-                            Ver todos
+                            {{ t('channel.viewAll') }}
                           </button>
                         </div>
                         <app-course-channels-list
@@ -404,13 +423,17 @@ type CourseVm = {
                       </section>
                     }
                   </app-course-overview>
+                } @else if (work.error()) {
+                  <ng-container *ngTemplateOutlet="workFailed" />
                 }
               </ng-template>
             </div>
             <div uiTabPanel uiCard value="work" class="p-6">
               <ng-template uiTabContent>
-                @if (work.value(); as w) {
+                @if (studentWork(); as w) {
                   <app-course-assignments-list [work]="w" [linkable]="!homeroom()" />
+                } @else if (work.error()) {
+                  <ng-container *ngTemplateOutlet="workFailed" />
                 }
               </ng-template>
             </div>
@@ -432,7 +455,7 @@ type CourseVm = {
                         (click)="newCourseChannel()"
                       >
                         <ui-icon name="plus" />
-                        Nuevo canal para este curso
+                        {{ t('channel.newForCourse') }}
                       </button>
                     }
                     <app-course-channels-list
@@ -441,9 +464,7 @@ type CourseVm = {
                       [error]="!!channelsRes.error()"
                       [selectedId]="shownChannelId()"
                       [emptyDescription]="
-                        channelsViewer() === 'MANAGER'
-                          ? 'Crea el primero con «Nuevo canal para este curso».'
-                          : 'Cuando tu docente cree un canal para el curso, aparecerá aquí.'
+                        channelsViewer() === 'MANAGER' ? t('channel.emptyManager') : t('channel.emptyMember')
                       "
                       (retry)="channelsRes.reload()"
                       (choose)="openInTab($event)"
@@ -460,23 +481,23 @@ type CourseVm = {
                         (click)="phoneShowsChannel.set(false)"
                       >
                         <ui-icon name="arrow-left" />
-                        Volver a canales
+                        {{ t('channel.back') }}
                       </button>
                       @if (shownAssignment(); as assignment) {
                         <!-- FR-ACA-001.29: the Q&A channel's assignment, above its posts. -->
                         <div
                           class="mb-4 flex flex-wrap items-center gap-3 rounded-box border border-line bg-surface-1 p-4"
                         >
-                          <ui-icon [name]="workType(assignment.type).icon" class="text-2xl text-primary" />
+                          <ui-icon [name]="kindIcon(assignment.type)" class="text-2xl text-primary" />
                           <div class="min-w-0 flex-1">
                             <p class="font-semibold text-ink-strong">{{ assignment.title }}</p>
                             <p class="text-sm text-ink-muted">
-                              {{ workType(assignment.type).label }} · {{ dueText(assignment.dates) }}
+                              {{ kind(assignment.type) }} · {{ dueText(assignment.dates) }}
                             </p>
-                            <p class="text-xs text-ink-muted">{{ shownChannel()?.kind }}</p>
+                            <p class="text-xs text-ink-muted">{{ shownKind() }}</p>
                           </div>
                           <a uiButton variant="ghost" size="sm" [routerLink]="['/assignments', assignment.id]">
-                            Ver asignación
+                            {{ t('channel.viewAssignment') }}
                           </a>
                         </div>
                       }
@@ -490,10 +511,10 @@ type CourseVm = {
                       <lib-empty-state
                         [title]="
                           channelsViewer() === 'MANAGER'
-                            ? 'Elige un canal para publicar o responder'
-                            : 'Elige un canal para leerlo'
+                            ? t('channel.chooseManager')
+                            : t('channel.chooseMember')
                         "
-                        description="Sus publicaciones y respuestas se abren aquí, sin salir del curso."
+                        [description]="t('channel.chooseText')"
                         icon="message-circle"
                       />
                     }
@@ -533,14 +554,19 @@ type CourseVm = {
                 <div class="mb-4 flex justify-end">
                   <button uiButton variant="secondary" size="sm" type="button" (click)="manageRoster()">
                     <ui-icon name="user-cog" />
-                    Gestionar estudiantes
+                      {{ t('page.manageStudents') }}
                   </button>
                 </div>
               }
-              @if (participants.value(); as p) {
+              @if (members(); as p) {
                 <app-course-participants [data]="p" />
               } @else if (participants.error()) {
-                <p class="text-sm text-ink-muted">No se pudieron cargar los participantes.</p>
+                <div uiAlert tone="danger" role="alert">
+                  <span class="flex-1">{{ t('page.participantsFailed') }}</span>
+                  <button uiButton variant="ghost" size="sm" type="button" (click)="participants.reload()">
+                    {{ t('retry') }}
+                  </button>
+                </div>
               }
             </ng-template>
           </div>
@@ -561,11 +587,21 @@ type CourseVm = {
         </div>
       </div>
     } @else if (!courseResource.isLoading() && !courseResource.error()) {
-      <div>No se encontró el curso</div>
-    }`,
+      <div>{{ t('page.notFound') }}</div>
+    }
+
+    <ng-template #workFailed>
+      <div uiAlert tone="danger" role="alert">
+        <span class="flex-1">{{ t('page.workFailed') }}</span>
+        <button uiButton variant="ghost" size="sm" type="button" (click)="work.reload()">{{ t('retry') }}</button>
+      </div>
+    </ng-template>`,
 })
 export default class Course {
   protected readonly formats = inject(Formats);
+  #i18n = inject(I18n);
+  protected readonly t = this.#i18n.area(COURSE_TEXTS);
+  readonly #kinds = this.#i18n.area(ASSIGNMENTS_TEXTS);
   public id = input.required<string>();
   /** FR-ACA-001.26: `?canal=<id>`, the channel open in the Canales tab. */
   readonly canal = input<string>();
@@ -660,16 +696,16 @@ export default class Course {
     const viewer = this.channelsViewer();
     // value() throws while the resource is in error (BR-ACA-001.17's inline error must still render).
     const list = this.channelsRes.hasValue() ? this.channelsRes.value() : [];
-    return viewer ? courseChannels(list, this.id(), viewer, this.formats.current()) : [];
+    return viewer ? courseChannels(list, this.id(), viewer) : [];
   });
   /** DSG-001.12: staff who manage assignments get "Nueva asignación" as the header's primary action. */
   protected readonly canAddAssignment = computed(() => this.staff() && this.auth.hasPermission('MANAGE_ASSIGNMENTS'));
   /** Everything but the primary action, under "Más acciones"; each keeps its own visibility rule. */
   protected readonly secondaryActions = computed<UiRowAction[]>(() => [
-    { id: 'calendar', label: 'Ver calendario', icon: 'calendar-days', hidden: !this.family() },
+    { id: 'calendar', label: this.t('page.viewCalendar'), icon: 'calendar-days', hidden: !this.family() },
     {
       id: 'channel',
-      label: 'Canal',
+      label: this.t('page.channel'),
       icon: 'megaphone',
       // Without COMMUNICATION_VIEW managers keep the Canal action (BR-ACA-001.19).
       hidden: !(this.canOpenChannel() && !this.showChannels()),
@@ -688,7 +724,7 @@ export default class Course {
   protected readonly channelsUnread = computed(() =>
     this.channels().reduce((sum, c) => sum + (c.archived ? 0 : c.unread), 0),
   );
-  protected readonly newCount = newCount;
+  protected readonly newCount = (n: number) => newCount(n, this.t);
   /** FR-ACA-001.28: managers' "por responder" across the course's open channels. */
   protected readonly channelsToAnswer = computed(() =>
     this.channelsViewer() === 'MANAGER' ? toAnswerTotal(this.channels()) : 0,
@@ -707,10 +743,14 @@ export default class Course {
   protected readonly shownAssignment = computed(() =>
     this.shownChannel()?.scope === 'ASSIGNMENT' && this.assignmentRes.hasValue() ? this.assignmentRes.value() : null,
   );
-  protected readonly dueText = (dates: ChannelAssignment['dates']) => assignmentDueText(dates, this.formats.current());
-  protected workType(type: string) {
-    return WORK_TYPES[type as keyof typeof WORK_TYPES] ?? WORK_TYPES.NEW;
-  }
+  protected readonly dueText = (dates: ChannelAssignment['dates']) =>
+    assignmentDueText(dates, this.formats.current(), this.t);
+  protected readonly kind = (type: string) => this.#kinds(`type.${workType(type)}`);
+  protected readonly kindIcon = (type: string) => WORK_ICONS[workType(type)];
+  protected readonly shownKind = computed(() => {
+    const channel: CourseChannel | null = this.shownChannel();
+    return channel ? channelKindText(channel, this.t, this.formats.current()) : '';
+  });
   /** On a phone the open channel replaces the list until "Volver a canales". */
   protected readonly phoneShowsChannel = linkedSignal(() => !!this.canal());
 
@@ -726,6 +766,18 @@ export default class Course {
     });
   }
   openingChannel = signal(false);
+  /** The loaded lists; `value()` throws after a failed request, which would stop the page being drawn. */
+  protected readonly members = computed(() => loaded(this.participants));
+  protected readonly headCount = computed(() => this.members()?.count ?? 0);
+  protected readonly studentWork = computed(() => loaded(this.work));
+  protected readonly pending = computed(() => this.studentWork()?.pending ?? 0);
+
+  /** "Lun, Mié, Vie" or "Todos los días" in the reader's language. */
+  protected scheduleDays(schedule: NonNullable<CourseVm['schedule']>): string {
+    if (!schedule.weekdays) return schedule.days;
+    if (schedule.everyDay) return this.t('schedule.everyDay');
+    return schedule.weekdays.map((day) => this.t(`schedule.${day}`)).join(', ');
+  }
 
   /** FR-ACA-001.27: the channel form, already set to this course (COM-003 §7). */
   protected newCourseChannel() {
@@ -748,6 +800,7 @@ export default class Course {
 
   /** COM-003: the course's channel, or the create form set to it. */
   async openChannel() {
+    if (this.openingChannel()) return;
     this.openingChannel.set(true);
     try {
       const id = await this.communication.managedChannelFor('COURSE', this.id());
@@ -757,7 +810,7 @@ export default class Course {
           queryParams: { scope: 'COURSE', targetId: this.id() },
         });
     } catch {
-      this.toast.showError('No se pudo abrir el canal');
+      this.toast.showError(this.t('page.channelFailed'));
     } finally {
       this.openingChannel.set(false);
     }
@@ -789,13 +842,20 @@ export default class Course {
     return c;
   });
 
+  constructor() {
+    // The tab takes the course's name, which is the school's.
+    inject(TranslatedTitleStrategy).titleScreen(
+      computed(() => (this.courseResource.hasValue() ? (this.courseResource.value()?.name ?? null) : null)),
+    );
+  }
+
   /** FR-ACA-001.3: color and cover, for the course's teacher or an admin. */
   public customize() {
     const course = this.courseResource.value();
     if (!course) return;
     this.modal
       .open<boolean, CourseCustomizeDialog>(CourseCustomizeDialog, {
-        title: 'Personalizar curso',
+        title: () => this.t('page.customizeTitle'),
         size: 'medium',
         data: {
           courseId: course.id,
@@ -814,7 +874,7 @@ export default class Course {
   public manageRoster() {
     this.modal
       .open<boolean, CourseRosterDialog>(CourseRosterDialog, {
-        title: 'Estudiantes del curso',
+        title: () => this.t('page.rosterTitle'),
         size: 'large',
         data: { courseId: this.id() },
       })
@@ -826,7 +886,7 @@ export default class Course {
   /** FR-ACA-001.10: "Ver calendario" for students and parents. */
   public openCalendar() {
     this.modal.open(CourseCalendarDialog, {
-      title: 'Calendario del curso',
+      title: () => this.t('page.calendarTitle'),
       size: 'large',
       data: { courseId: this.id(), linkable: !this.homeroom() },
     });
@@ -834,7 +894,7 @@ export default class Course {
 
   public addAssignment() {
     this.modal.open(AssignmentForm, {
-      title: 'Nueva asignación',
+      title: () => this.t('page.newAssignment'),
       size: 'large',
       data: {
         courseId: this.id(),

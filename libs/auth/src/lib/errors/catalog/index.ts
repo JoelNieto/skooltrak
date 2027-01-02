@@ -3,6 +3,7 @@ import { ATTENDANCE_ERRORS } from './attendance';
 import { AUTH_ERRORS } from './auth';
 import { COMMON_ERRORS } from './common';
 import { COMMUNICATION_ERRORS } from './communication';
+import { COURSE_ERRORS } from './courses';
 import { FAMILY_ERRORS } from './family';
 import { FINANCE_ERRORS } from './finance';
 import { GRADE_ERRORS } from './grades';
@@ -23,6 +24,7 @@ export const ERROR_CATALOG = {
   auth: AUTH_ERRORS,
   common: COMMON_ERRORS,
   communication: COMMUNICATION_ERRORS,
+  courses: COURSE_ERRORS,
   family: FAMILY_ERRORS,
   finance: FINANCE_ERRORS,
   grades: GRADE_ERRORS,

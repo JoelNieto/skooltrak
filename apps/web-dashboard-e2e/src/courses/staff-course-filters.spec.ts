@@ -37,7 +37,7 @@ test.describe('Staff course filters: admin', () => {
     await expect(page.getByRole('searchbox', { name: 'Buscar por nombre o código' })).toBeVisible();
 
     await openMenu(page);
-    for (const label of ['Grado', 'Plan de estudios']) await expect(menu(page).getByLabel(label)).toBeVisible();
+    for (const label of ['Grado', 'Plan de estudio']) await expect(menu(page).getByLabel(label)).toBeVisible();
     await expect(menu(page).getByRole('combobox', { name: 'Asignatura' })).toBeVisible();
     await expect(menu(page).getByRole('combobox', { name: 'Docente' })).toBeVisible();
     await closeMenu(page);
@@ -92,7 +92,7 @@ test.describe('Staff course filters: teacher', () => {
 
     await openMenu(page);
     await expect(menu(page).getByLabel('Grado')).toBeVisible();
-    await expect(menu(page).getByLabel('Plan de estudios')).toBeVisible();
+    await expect(menu(page).getByLabel('Plan de estudio')).toBeVisible();
     await expect(menu(page).getByRole('combobox', { name: 'Asignatura' })).toBeVisible();
     await expect(menu(page).getByRole('combobox', { name: 'Docente' })).toHaveCount(0);
     await closeMenu(page);

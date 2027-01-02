@@ -18,6 +18,7 @@ import { RemoveShareInput } from './dto/remove-share.input';
 import { FileShareTargetType, ShareFileInput } from './dto/share-file.input';
 import { UpdateShareInput } from './dto/update-share.input';
 import { pickFields, requireText } from '@/auth/pick-fields';
+import { apiError } from '@/auth/errors';
 
 type AccessContext = {
   schoolIds: string[];
@@ -102,7 +103,7 @@ export class FilesService {
   async create(createFileInput: CreateFileInput) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const data = pickFields(createFileInput, ['name', 'mimeType', 'size', 'storageKey']);
@@ -119,7 +120,7 @@ export class FilesService {
     const { userId, organizationId } = this.getUserContext();
     const { search } = query;
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const accessContext = await this.getAccessContext(userId);
@@ -180,7 +181,7 @@ export class FilesService {
     const { userId, organizationId } = this.getUserContext();
     const { search } = query;
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const where: Prisma.FileWhereInput = {
@@ -218,7 +219,7 @@ export class FilesService {
     const { userId, organizationId } = this.getUserContext();
     const { search } = query;
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const accessContext = await this.getAccessContext(userId);
@@ -282,7 +283,7 @@ export class FilesService {
     const courseId = requireText(query.courseId, 'courseId');
     Logger.log(`Finding files for course ${courseId} with query: ${JSON.stringify(query)}`, 'FilesService');
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const accessContext = await this.getAccessContext(userId);
@@ -344,7 +345,7 @@ export class FilesService {
   async createUploadUrl(input: CreateFileUploadInput) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const course = await this.prisma.course.findFirst({
@@ -353,7 +354,7 @@ export class FilesService {
     });
 
     if (!course) {
-      throw new ForbiddenException('Course not found in organization.');
+      throw new ForbiddenException(apiError('courses.notInOrganization'));
     }
 
     const storageKey = this.buildStorageKey(input.courseId, userId, input.fileName);
@@ -372,7 +373,7 @@ export class FilesService {
   async createDownloadUrl(input: { fileId: string }) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const accessContext = await this.getAccessContext(userId);
@@ -380,7 +381,7 @@ export class FilesService {
     const access = this.resolvePermission(file, userId, accessContext);
 
     if (!access) {
-      throw new ForbiddenException('You do not have access to this file.');
+      throw new ForbiddenException(apiError('work.fileDenied'));
     }
 
     const safeFileName = file.name.replace(/"/g, '');
@@ -399,7 +400,7 @@ export class FilesService {
   async findOne(id: string) {
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const accessContext = await this.getAccessContext(userId);
@@ -407,7 +408,7 @@ export class FilesService {
     const access = this.resolvePermission(file, userId, accessContext);
 
     if (!access) {
-      throw new ForbiddenException('You do not have access to this file.');
+      throw new ForbiddenException(apiError('work.fileDenied'));
     }
 
     return { ...withoutStorageKey(file), access };
@@ -417,7 +418,7 @@ export class FilesService {
     const shareFileInput = shareFields(body, ['permission']);
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const accessContext = await this.getAccessContext(userId);
@@ -435,7 +436,7 @@ export class FilesService {
     const updateShareInput = shareFields(body, ['permission']);
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const accessContext = await this.getAccessContext(userId);
@@ -453,7 +454,7 @@ export class FilesService {
     const removeShareInput = shareFields(body);
     const { userId, organizationId } = this.getUserContext();
     if (!organizationId) {
-      throw new ForbiddenException('Organization context is required.');
+      throw new ForbiddenException(apiError('access.organizationRequired'));
     }
 
     const accessContext = await this.getAccessContext(userId);
@@ -474,7 +475,9 @@ export class FilesService {
   private getRequiredConfig(key: string) {
     const value = this.config.get<string>(key);
     if (!value) {
-      throw new ForbiddenException(`Missing configuration: ${key}`);
+      // Which setting is for whoever runs the server, not for the person asking.
+      Logger.error(`Missing configuration: ${key}`, 'FilesService');
+      throw new ForbiddenException(apiError('courses.storageUnavailable'));
     }
     return value;
   }
@@ -487,14 +490,14 @@ export class FilesService {
   private async assertIssuedKey(key: unknown, userId: string, organizationId: string) {
     const courseId = typeof key === 'string' ? key.split('/')[1] : undefined;
     if (!courseId || !isIssuedKey(`courses/${courseId}/${userId}/`, TIMESTAMPED_NAME, key)) {
-      throw new BadRequestException("The file isn't valid. Upload it again.");
+      throw new BadRequestException(apiError('common.fileKeyInvalid'));
     }
     const course = await this.prisma.course.findFirst({
       where: { id: courseId, organizationId },
       select: { id: true },
     });
     if (!course) {
-      throw new ForbiddenException('Course not found in organization.');
+      throw new ForbiddenException(apiError('courses.notInOrganization'));
     }
   }
 
@@ -512,7 +515,7 @@ export class FilesService {
     });
 
     if (!file) {
-      throw new ForbiddenException('File not found.');
+      throw new ForbiddenException(apiError('work.fileNotFound'));
     }
 
     return file;
@@ -648,7 +651,7 @@ export class FilesService {
   ) {
     const access = this.resolvePermission(file, userId, accessContext);
     if (access !== $Enums.FilePermission.EDIT) {
-      throw new ForbiddenException('Edit access is required to share files.');
+      throw new ForbiddenException(apiError('courses.fileEditRequired'));
     }
   }
 
@@ -694,7 +697,7 @@ export class FilesService {
           select: { id: true },
         });
         if (!course) {
-          throw new ForbiddenException('Course target not found in organization.');
+          throw new ForbiddenException(apiError('courses.notInOrganization'));
         }
         return;
       }

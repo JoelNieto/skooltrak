@@ -1,3 +1,4 @@
+import { provideI18n } from '../../core/i18n/i18n';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal, Type } from '@angular/core';
@@ -136,6 +137,7 @@ describe.each(CASES)('Setup wizard, $name step', ({ component, url, main, anothe
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideI18n(),
         { provide: Toast, useValue: { showError: vi.fn(), showSuccess: vi.fn() } },
         { provide: Store, useValue: { currentSchoolId: signal(undefined), currentOrganizationId: signal(undefined) } },
       ],

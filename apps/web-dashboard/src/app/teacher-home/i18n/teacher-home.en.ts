@@ -20,7 +20,7 @@ export const teacherHomeEn: typeof teacherHomeEs = {
     later: 'Next',
     andThen: 'After that',
     block: 'Block {{ number }}',
-    recess: 'Break',
+    recess: 'Recess',
     finishTitle: 'You’re done for today',
     finishText: 'No more classes',
     onlineClass: 'online class',

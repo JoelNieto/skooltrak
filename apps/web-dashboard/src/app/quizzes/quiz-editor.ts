@@ -9,6 +9,8 @@ import {
   Skeleton,
   TextEditor,
   Toast,
+  UiCheckbox,
+  UiChoice,
   UiField,
   UiInput,
   UiRowAction,
@@ -117,6 +119,8 @@ type Tab = 'questions' | 'schedule' | 'results';
     RouterLink,
     Skeleton,
     TextEditor,
+    UiCheckbox,
+    UiChoice,
     UiField,
     UiInput,
     UiRowActions,
@@ -236,6 +240,15 @@ type Tab = 'questions' | 'schedule' | 'results';
                   [bordered]="true"
                 />
               </div>
+              <!-- FR-ACA-004.24: part of the draft, also once the quiz is scheduled or started. -->
+              <ui-choice
+                class="[&_label]:flex [&_label]:min-h-11 [&_label]:items-center [&>input]:mt-3 [&>div]:pt-0"
+                data-testid="quiz-share"
+                [label]="t('editor.share')"
+                [hint]="t('editor.shareHint')"
+              >
+                <input type="checkbox" uiCheckbox [formField]="quizForm.shared" />
+              </ui-choice>
             </div>
           </section>
 
@@ -1093,7 +1106,9 @@ export default class QuizEditor implements QuizLeaveGuarded {
     const id = this.savedId();
     const holding = this.#holding;
     this.saving.set(true);
-    const body = toPayload(sent);
+    const { shared: chosen, ...content } = toPayload(sent);
+    // A saved quiz's sharing is sent only when changed here: a page left open mustn't undo what was done elsewhere.
+    const body = id && chosen === this.#baseline().shared ? content : { ...content, shared: chosen };
     const saved = await firstValueFrom(
       id
         ? this.#http.patch<QuizDetail>(`/api/v1/quizzes/${id}`, body)
@@ -1103,8 +1118,10 @@ export default class QuizEditor implements QuizLeaveGuarded {
     if (this.#holding !== holding) return this.#toast.showSuccess(this.t('editor.saved'));
     // Ids only: what was typed meanwhile, the open question and the focus stay.
     const ids = savedIds(sent, saved);
-    this.model.update((m) => applyIds(m, ids));
-    this.#baseline.set(applyIds(sent, ids));
+    // A move to another school's course ends private, whatever was sent (BR .21).
+    const shared = !!saved.shared;
+    this.model.update((m) => ({ ...applyIds(m, ids), ...(m.shared === sent.shared && { shared }) }));
+    this.#baseline.set({ ...applyIds(sent, ids), shared });
     this.#reviewed.update((seen) => new Set([...seen, ...sent.questions.map((q) => q.key)]));
     this.savedCourse.set(saved.course);
     this.detail.set(saved);

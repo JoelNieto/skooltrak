@@ -18,7 +18,7 @@ When another teacher of the school opens "Compartidos en el colegio", or asks fo
 Then it isn't in the list, and the answer is 404
 
 Given a teacher writing a quiz
-When they turn on "Compartir con los docentes del colegio" and save
+When they check "Compartir con los docentes del colegio" and save
 Then it says "Compartido" in their list
 And another teacher of the school finds it under "Compartidos en el colegio", with its course, teacher, questions and points
 
@@ -51,7 +51,7 @@ Then it is private again
 ```
 
 ## Decisions
-- **One switch on the quiz**, next to its details, saved with *Guardar* like the rest. It says who will see it and what they won't see.
+- **One checkbox on the quiz**, next to its details, saved with *Guardar* like the rest. It says who will see it and what they won't see. A save sends it only when it changed, so a page left open can't share again a quiz that someone stopped sharing.
 - **"The teachers of the school"** are those who teach a course there now. Nothing else links a teacher to a school.
 - **Two lists.** A teacher's quizzes stay as they are; the shared ones have their own tab, without those of their own courses. An administrator already sees every quiz, so there is no second tab for them.
 - **The quiz to read is its own page** and its own answer from the API, with only what BR .21 allows. It isn't the editor with its buttons off.
@@ -60,18 +60,18 @@ Then it is private again
 - **Nobody is notified** when a quiz is shared or copied.
 
 ## Layers touched
-- [ ] Prisma migration: `quizzes.sharedAt`, empty for the quizzes that exist
-- [ ] Nest (`apps/dashboard-backend/src/app/quizzes`): `GET /quizzes/shared`, `GET /quizzes/shared/:id`; `shared` in create and save; copy takes a shared quiz
-- [ ] OpenAPI → `bun run openapi`
-- [ ] Angular: the switch in the editor, *Compartido* in the list, the tab, the page to read a shared quiz, copying from it
-- [ ] Tests: Nest unit and http (private, other school, other organization, student), PostgreSQL, web unit, Playwright tagged `@FR-ACA-004.24`, in Spanish and English, at 390 px and desktop
+- [x] Prisma migration: `quizzes.sharedAt`, empty for the quizzes that exist
+- [x] Nest (`apps/dashboard-backend/src/app/quizzes`): `GET /quizzes/shared`, `GET /quizzes/shared/:id`; `shared` in create and save; copy takes a shared quiz
+- [x] OpenAPI → `bun run openapi`
+- [x] Angular: the checkbox in the editor, *Compartido* in the list, the tab, the page to read a shared quiz, copying from it
+- [x] Tests: Nest unit and http (private, other school, other organization, student), PostgreSQL, web unit, Playwright tagged `@FR-ACA-004.24`, in Spanish and English, at 390 px and desktop
 
 ## Out of scope for this slice
 - Editing together, sharing with chosen colleagues or with other schools, and a bank of questions.
 - Comments or ratings on a shared quiz, and how many times it was copied.
 
 ## Done checklist
-- [ ] Acceptance criteria pass
-- [ ] Cross-tenant / wrong-role access refused (test)
-- [ ] Every screen looked at in both languages, at 390 px and desktop width
-- [ ] FRD slice table + `capabilities.md` updated
+- [x] Acceptance criteria pass
+- [x] Cross-tenant / wrong-role access refused (test)
+- [x] Every screen looked at in both languages, at 390 px and desktop width
+- [x] FRD slice table + `capabilities.md` updated

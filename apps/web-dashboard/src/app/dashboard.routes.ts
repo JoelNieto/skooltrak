@@ -365,6 +365,14 @@ export const DASHBOARD_ROUTES: Route[] = [
         ...withTexts(quizzesTexts),
       },
       {
+        // ACA-004 FR .24: a quiz another teacher shared, to read and copy.
+        path: 'quizzes/shared/:id',
+        canActivate: [permissionGuard('MANAGE_QUIZZES')],
+        loadComponent: () => import('./quizzes/quiz-shared'),
+        data: translatedTitle('nav.quizzes'),
+        ...withTexts(quizzesTexts),
+      },
+      {
         path: 'quizzes/:id/attempts/:attemptId',
         canActivate: [permissionGuard('MANAGE_QUIZZES')],
         loadComponent: () => import('./quizzes/quiz-attempt'),

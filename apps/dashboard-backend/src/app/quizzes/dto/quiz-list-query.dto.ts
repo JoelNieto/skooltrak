@@ -20,3 +20,16 @@ export class QuizListQueryDto extends FetchDataQueryDto {
   @IsIn([...QUIZ_STATES])
   state?: QuizState;
 }
+
+export const SHARED_QUIZ_SORT_KEYS = ['title', 'course', 'questions', 'sharedAt'] as const;
+
+/**
+ * Query of `GET /quizzes/shared`: search (title, course name or teacher's name), `schoolId` and the order.
+ * Without an order: the last shared first.
+ */
+export class SharedQuizListQueryDto extends FetchDataQueryDto {
+  @ApiPropertyOptional({ enum: SHARED_QUIZ_SORT_KEYS })
+  @IsOptional()
+  @IsString()
+  override orderBy?: string = undefined;
+}

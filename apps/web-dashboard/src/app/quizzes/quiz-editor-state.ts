@@ -35,6 +35,8 @@ export interface QuizDraftState {
   oneAtATime: boolean;
   /** The students see the right answers once they may (BR .14). */
   showAnswers: boolean;
+  /** FR-ACA-004.24: the teachers of the school may read and copy it. */
+  shared: boolean;
   questions: QuestionDraft[];
 }
 
@@ -60,6 +62,7 @@ export const blankQuiz = (): QuizDraftState => ({
   timeLimitMinutes: null,
   oneAtATime: false,
   showAnswers: true,
+  shared: false,
   questions: [blankQuestion()],
 });
 
@@ -71,6 +74,7 @@ export function fromDetail(quiz: QuizDetail): QuizDraftState {
     timeLimitMinutes: quiz.timeLimitMinutes,
     oneAtATime: quiz.oneAtATime,
     showAnswers: quiz.showAnswers,
+    shared: !!quiz.shared,
     questions: quiz.questions.map((q) => ({
       key: newKey(),
       id: q.id,
@@ -239,6 +243,7 @@ export const toPayload = (quiz: QuizDraftState): CreateQuizInput => ({
   timeLimitMinutes: quiz.timeLimitMinutes,
   oneAtATime: quiz.oneAtATime,
   showAnswers: quiz.showAnswers,
+  shared: quiz.shared,
   questions: quiz.questions.map(toQuestionInput),
 });
 

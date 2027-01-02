@@ -81,6 +81,7 @@ export const quizzesEs = {
     reopenConfirm: 'Programar de todos modos',
   },
   list: {
+    shared: 'Compartido',
     filter: 'Filtrar quizzes',
     search: 'Buscar por título o curso',
     searchTitle: 'Buscar por título',
@@ -393,6 +394,21 @@ export const quizzesEs = {
     previewFailed: 'No se pudo calcular qué cambia',
     failed: 'No se pudo cambiar la respuesta correcta',
   },
+  shared: {
+    tabs: 'Listas de quizzes',
+    mine: 'Mis quizzes',
+    tab: 'Compartidos en el colegio',
+    search: 'Buscar por título, curso o docente',
+    teacher: 'Docente',
+    date: 'Compartido el',
+    open: 'Abrir',
+    empty: 'Nadie ha compartido un quiz todavía',
+    by: 'Compartido por {{ teacher }}',
+    written: 'El estudiante escribe la respuesta y la califica el docente.',
+    copy: 'Copiar a uno de mis cursos',
+    back: 'Volver a los compartidos',
+    notFound: 'Este quiz no existe o ya no está compartido',
+  },
   count: {
     oneQuestion: '{{ count }} pregunta',
     manyQuestions: '{{ count }} preguntas',
@@ -512,6 +528,9 @@ export const quizzesEs = {
     charsFull: 'Llegaste al máximo de {{ max }} caracteres',
   },
   editor: {
+    share: 'Compartir con los docentes del colegio',
+    shareHint:
+      'Podrán ver las preguntas con sus respuestas correctas y copiar el quiz. No verán a tus estudiantes ni sus resultados.',
     save: 'Guardar',
     saved: 'Quiz guardado',
     saveFailed: 'No se pudo guardar el quiz',

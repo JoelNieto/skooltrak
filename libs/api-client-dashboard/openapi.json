@@ -10939,6 +10939,183 @@
         ]
       }
     },
+    "/api/v1/quizzes/shared": {
+      "get": {
+        "operationId": "QuizzesController_findShared",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page",
+            "schema": {
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Take / page size",
+            "schema": {
+              "default": 10,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "orderBy",
+            "required": false,
+            "in": "query",
+            "description": "Order by field",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "title",
+                "course",
+                "questions",
+                "sharedAt"
+              ]
+            }
+          },
+          {
+            "name": "orderDirection",
+            "required": false,
+            "in": "query",
+            "description": "Order direction",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "schoolId",
+            "required": false,
+            "in": "query",
+            "description": "School ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "organizationId",
+            "required": false,
+            "in": "query",
+            "description": "Organization ID filter (admin)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search query",
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "name": "studyPlanId",
+            "required": false,
+            "in": "query",
+            "description": "Study plan ID filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "courseId",
+            "required": false,
+            "in": "query",
+            "description": "Course ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "degreeId",
+            "required": false,
+            "in": "query",
+            "description": "Degree ID filter (e.g. files for course)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teacherId",
+            "required": false,
+            "in": "query",
+            "description": "Teacher ID filter (e.g. files for teacher)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedQuizListPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Quizzes other teachers of the school shared (FR-ACA-004.24)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
+    "/api/v1/quizzes/shared/{id}": {
+      "get": {
+        "operationId": "QuizzesController_findOneShared",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedQuizDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A shared quiz to read, with its answer key (FR-ACA-004.24, BR .21)",
+        "tags": [
+          "quizzes"
+        ]
+      }
+    },
     "/api/v1/quizzes/{id}": {
       "get": {
         "operationId": "QuizzesController_findOne",
@@ -11641,7 +11818,7 @@
             "bearer": []
           }
         ],
-        "summary": "Copy a quiz, as a draft, to a course (FR-ACA-004.5)",
+        "summary": "Copy a quiz of one’s own or a shared one, as a private draft, to a course (FR-ACA-004.5, .24)",
         "tags": [
           "quizzes"
         ]
@@ -18937,6 +19114,10 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "The teachers of the school may read and copy it"
           }
         },
         "required": [
@@ -18946,7 +19127,8 @@
           "questionCount",
           "totalPoints",
           "state",
-          "updatedAt"
+          "updatedAt",
+          "shared"
         ]
       },
       "QuizListMeta": {
@@ -18987,6 +19169,62 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/QuizListItem"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/QuizListMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "SharedQuizListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "course": {
+            "$ref": "#/components/schemas/QuizCourseRef"
+          },
+          "teacher": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who teaches the course now"
+          },
+          "questionCount": {
+            "type": "number"
+          },
+          "totalPoints": {
+            "type": "number"
+          },
+          "sharedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "course",
+          "teacher",
+          "questionCount",
+          "totalPoints",
+          "sharedAt"
+        ]
+      },
+      "SharedQuizListPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedQuizListItem"
             }
           },
           "meta": {
@@ -19054,6 +19292,58 @@
           "question",
           "points",
           "options"
+        ]
+      },
+      "SharedQuizDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string",
+            "description": "Instructions, as text with format"
+          },
+          "course": {
+            "$ref": "#/components/schemas/QuizCourseRef"
+          },
+          "teacher": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who teaches the course now"
+          },
+          "timeLimitMinutes": {
+            "type": "integer",
+            "nullable": true
+          },
+          "oneAtATime": {
+            "type": "boolean",
+            "description": "Students see one question at a time instead of all on one page"
+          },
+          "sharedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestionView"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "details",
+          "course",
+          "teacher",
+          "timeLimitMinutes",
+          "oneAtATime",
+          "sharedAt",
+          "questions"
         ]
       },
       "QuizGroupSchedule": {
@@ -19171,6 +19461,10 @@
             "type": "boolean",
             "description": "Whether students are shown the right answers once they may see them"
           },
+          "shared": {
+            "type": "boolean",
+            "description": "The teachers of the school may read and copy it"
+          },
           "timezone": {
             "type": "string",
             "description": "The school’s IANA timezone, in which the schedules are read and written"
@@ -19198,6 +19492,7 @@
           "timeLimitMinutes",
           "oneAtATime",
           "showAnswers",
+          "shared",
           "timezone",
           "started",
           "groups"
@@ -20593,6 +20888,10 @@
             "type": "boolean",
             "description": "Whether students are shown the right answers once they may see them"
           },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether the teachers of the school may read and copy it (BR .21)"
+          },
           "questions": {
             "description": "The whole list, in order",
             "type": "array",
@@ -20652,6 +20951,10 @@
           "showAnswers": {
             "type": "boolean",
             "description": "Whether students are shown the right answers once they may see them"
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether the teachers of the school may read and copy it (BR .21)"
           },
           "questions": {
             "description": "The whole list, in order",

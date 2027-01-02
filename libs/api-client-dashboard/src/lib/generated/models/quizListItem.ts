@@ -16,4 +16,6 @@ export interface QuizListItem {
   totalPoints: number;
   state: QuizListItemState;
   updatedAt: string;
+  /** The teachers of the school may read and copy it */
+  shared: boolean;
 }

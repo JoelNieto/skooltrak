@@ -25,6 +25,8 @@ export interface QuizDetail {
   oneAtATime: boolean;
   /** Whether students are shown the right answers once they may see them */
   showAnswers: boolean;
+  /** The teachers of the school may read and copy it */
+  shared: boolean;
   /** The school’s IANA timezone, in which the schedules are read and written */
   timezone: string;
   /** A student has started the quiz: the questions, time limit and `oneAtATime` are locked */
